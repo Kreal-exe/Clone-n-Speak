@@ -363,6 +363,7 @@ BOOL OVConvertToWav(NSString *src, NSString *dst, double *seconds, NSError **err
     [NSUserDefaults.standardUserDefaults registerDefaults:@{
         @"language": @"auto",
         @"exportFormat": @"wav",
+        @"recordLimit": @"60",   // seconds a voice recording may run (Voices page)
         @"exportQuality": @-1,
         @"numStep": @32,
         @"guidance": @2.0,

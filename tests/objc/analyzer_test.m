@@ -36,7 +36,7 @@ static NSColor *LUT(uint8_t v, BOOL dark) {
 static void testLUTEndsContrast(void) {
     NSString *saved = OVTheme.paletteId;
     NSArray *palettes = OVTheme.palettes;
-    CHECK(palettes.count == 8, "expected 8 palettes, got %lu", (unsigned long)palettes.count);
+    CHECK(palettes.count == 9, "expected 9 palettes, got %lu", (unsigned long)palettes.count);
     for (NSDictionary *p in palettes) {
         [OVTheme setPaletteId:p[@"id"]];
         for (int dark = 0; dark < 2; dark++) {

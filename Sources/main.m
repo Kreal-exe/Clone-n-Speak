@@ -97,7 +97,7 @@
     }];
     self.imageView.contentTintColor = nil;
     if (self.symbolName) {   // palette-colored symbol: a plain tint renders near-black under the sidebar's vibrancy
-        NSImageSymbolConfiguration *cfg = [[NSImageSymbolConfiguration configurationWithPointSize:16 weight:NSFontWeightRegular]
+        NSImageSymbolConfiguration *cfg = [[NSImageSymbolConfiguration configurationWithPointSize:14 weight:NSFontWeightRegular]
             configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithPaletteColors:@[tint]]];
         self.imageView.image = [[NSImage imageWithSystemSymbolName:self.symbolName accessibilityDescription:nil] imageWithSymbolConfiguration:cfg];
     }
@@ -125,8 +125,8 @@
     [self.table addTableColumn:[[NSTableColumn alloc] initWithIdentifier:@"i"]];
     self.table.headerView = nil;
     self.table.style = NSTableViewStyleSourceList;
-    self.table.rowHeight = 32;
-    self.table.intercellSpacing = NSMakeSize(0, 2);
+    self.table.rowHeight = 26;
+    self.table.intercellSpacing = NSMakeSize(0, 1);
     self.table.floatsGroupRows = NO;
     self.table.dataSource = self;
     self.table.delegate = self;
@@ -281,8 +281,8 @@
 - (BOOL)tableView:(NSTableView *)t isGroupRow:(NSInteger)row { return self.items[row][@"group"] != nil; }
 - (BOOL)tableView:(NSTableView *)t shouldSelectRow:(NSInteger)row { return self.items[row][@"group"] == nil; }
 - (CGFloat)tableView:(NSTableView *)t heightOfRow:(NSInteger)row {
-    if (self.items[row][@"group"] == nil) return 32;
-    return row == 0 ? 26 : 32;   // room above every header but the first
+    if (self.items[row][@"group"] == nil) return 26;   // 2.1: compact rows (2.0: 32)
+    return row == 0 ? 20 : 26;   // room above every header but the first
 }
 
 - (NSTableRowView *)tableView:(NSTableView *)t rowViewForRow:(NSInteger)row {
@@ -328,8 +328,8 @@
         cell = [OVSidebarCell new];
         cell.identifier = @"cell";
         NSImageView *iv = [NSImageView new];
-        iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:16 weight:NSFontWeightRegular];
-        NSTextField *tf = OVLabel(@"", 13.5, NSFontWeightMedium, nil);
+        iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:14 weight:NSFontWeightRegular];
+        NSTextField *tf = OVLabel(@"", 13, NSFontWeightMedium, nil);
         tf.lineBreakMode = NSLineBreakByTruncatingTail;
         [tf setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
         cell.imageView = iv;

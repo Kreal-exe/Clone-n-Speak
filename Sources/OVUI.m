@@ -53,7 +53,7 @@ NSTextField *OVTitle(NSString *text) {
     return l;
 }
 NSTextField *OVSectionTitle(NSString *text) {
-    return OVLabel(text, 18.5, NSFontWeightBold, nil);
+    return OVLabel(text, 15, NSFontWeightSemibold, nil);
 }
 
 #pragma mark - Text field
@@ -94,7 +94,7 @@ NSTextField *OVSectionTitle(NSString *text) {
 @end
 @implementation OVFieldText
 + (Class)cellClass { return OVFieldCell.class; }
-- (NSSize)intrinsicContentSize { NSSize s = [super intrinsicContentSize]; s.height = 34; return s; }
+- (NSSize)intrinsicContentSize { NSSize s = [super intrinsicContentSize]; s.height = 30; return s; }
 - (BOOL)becomeFirstResponder {
     BOOL r = [super becomeFirstResponder];
     self.needsDisplay = YES;

@@ -87,3 +87,38 @@ BOOL OVTrimAudioFile(NSString *src, NSString *dst, NSTimeInterval start, NSTimeI
     }
     return YES;
 }
+
+NSTimeInterval OVLastPauseEnd(NSString *path, NSTimeInterval lookback, NSTimeInterval minPause) {
+    AVAudioFile *in = [[AVAudioFile alloc] initForReading:[NSURL fileURLWithPath:path] error:nil];
+    if (!in || in.length <= 0 || in.processingFormat.sampleRate <= 0) return 0;
+    double rate = in.processingFormat.sampleRate;
+    NSTimeInterval duration = in.length / rate;
+    AVAudioPCMBuffer *buf = [[AVAudioPCMBuffer alloc] initWithPCMFormat:in.processingFormat frameCapacity:(AVAudioFrameCount)in.length];
+    if (![in readIntoBuffer:buf error:nil] || buf.frameLength == 0) return 0;
+    const float *x = buf.floatChannelData[0];
+    AVAudioFrameCount n = buf.frameLength, hop = (AVAudioFrameCount)MAX(1, llround(rate * 0.010)), win = hop * 5;   // 50 ms windows every 10 ms
+    NSUInteger frames = n > win ? (n - win) / hop + 1 : 0;
+    if (frames < 4) return duration;
+    double *db = malloc(sizeof(double) * frames), peak = -200;
+    for (NSUInteger f = 0; f < frames; f++) {
+        double sum = 0;
+        for (AVAudioFrameCount i = 0; i < win; i++) { double v = x[f * hop + i]; sum += v * v; }
+        db[f] = 10 * log10(sum / win + 1e-12);
+        peak = MAX(peak, db[f]);
+    }
+    double quiet = peak - 30;
+    NSUInteger need = (NSUInteger)ceil(minPause / 0.010), first = (NSUInteger)MAX(0.0, (duration - lookback) / 0.010);
+    NSTimeInterval best = duration;
+    NSUInteger run = 0;
+    // walk back from the end: the last run of quiet windows long enough, not counting a quiet tail that is already there
+    for (NSInteger f = (NSInteger)frames - 1; f >= (NSInteger)first; f--) {
+        if (db[f] < quiet) { run++; continue; }
+        if (run >= need) {   // a quiet tail already at the end: nothing was cut off
+            best = (NSUInteger)f + 1 + run >= frames ? duration : ((f + 1) + run / 2.0) * 0.010 + 0.025;
+            break;
+        }
+        run = 0;
+    }
+    free(db);
+    return MIN(best, duration);
+}

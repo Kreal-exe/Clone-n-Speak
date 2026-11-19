@@ -206,7 +206,7 @@ BOOL OVEverythingReady(void) {
 @implementation OVSetupPage
 
 - (void)loadView {
-    NSString *subtitle = [NSString stringWithFormat:L(@"%@ speaks over 600 languages, with first-class support for Ukrainian. Models come from the Hugging Face cache (%@), shared with VoiceStudio, so anything already downloaded isn’t downloaded again. The app downloads whatever is missing on its own."), OVAppName, [[OVModels hubCache] stringByAbbreviatingWithTildeInPath]];
+    NSString *subtitle = [NSString stringWithFormat:L(@"%@ speaks over 600 languages. Models come from the Hugging Face cache (%@), shared with VoiceStudio, so anything already downloaded isn’t downloaded again. The app downloads whatever is missing on its own."), OVAppName, [[OVModels hubCache] stringByAbbreviatingWithTildeInPath]];
     NSView *header = OVPageHeaderWrapped(L(@"Getting started"), subtitle, nil, YES);
 
     self.engineStep = [OVStepView stepWithNumber:1 title:L(@"OmniVoice engine (Python + Apple MLX)")];

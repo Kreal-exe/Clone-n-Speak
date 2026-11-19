@@ -6,7 +6,7 @@ from pathlib import Path
 PATH = Path(__file__).resolve().parent.parent / "Resources" / "themes.json"
 ROLES = ["background", "surface", "field", "border", "text", "muted", "accent", "accentSoft",
          "cta", "ctaText", "ghostBorder", "log", "ok", "warn", "err", "focus"]
-ORDER = ["applio", "amethyst", "crimson", "cyberpunk", "emerald", "midnight", "sunset", "halloween"]
+ORDER = ["classic", "applio", "amethyst", "crimson", "cyberpunk", "emerald", "midnight", "sunset", "halloween"]
 HEX = re.compile(r"^#[0-9a-f]{6}([0-9a-f]{2})?$")
 
 

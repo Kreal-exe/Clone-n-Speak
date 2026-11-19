@@ -22,4 +22,9 @@ NSTimeInterval OVClampTrimEnd(NSTimeInterval start, NSTimeInterval end, NSTimeIn
 /// the file or keeps less than OVTrimMinKeep.
 BOOL OVTrimAudioFile(NSString *src, NSString *dst, NSTimeInterval start, NSTimeInterval end, NSTimeInterval fade, NSError *_Nullable *_Nullable error);
 
+/// Where to end a recording that a time limit cut off: the middle of the last pause (at least `minPause` s of quiet,
+/// 30 dB under the loudest 50 ms) within the last `lookback` s of the file, so no word is cut in half. Returns the file's
+/// duration when there is no such pause, and 0 when the file cannot be read.
+NSTimeInterval OVLastPauseEnd(NSString *path, NSTimeInterval lookback, NSTimeInterval minPause);
+
 NS_ASSUME_NONNULL_END

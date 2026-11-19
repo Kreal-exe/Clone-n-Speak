@@ -114,6 +114,30 @@ class CheckTests(unittest.TestCase):
         best = max([overlap(g, 2.0, 2.5) for g in r["regions"] if g["kind"] == "noise"] or [0])
         self.assertGreaterEqual(best, 0.8 * 0.5)
 
+    def test_consonant_and_breath_next_to_words_are_not_noise(self):
+        # an "s"/"sh" (high-passed noise) and a breath (broadband) glued to the words, as in real speech
+        from scipy.signal import butter, sosfilt
+        rng = np.random.default_rng(7)
+        sh = sosfilt(butter(4, 3000, btype="highpass", fs=SR, output="sos"), rng.standard_normal(int(SR * 0.35)))
+        breath = rng.standard_normal(int(SR * 0.3))
+        lvl = lambda x, d: (10 ** (d / 20) * x / (np.sqrt((x ** 2).mean()) + 1e-12)).astype(np.float32)  # noqa: E731
+        wav = np.concatenate([speechlike(1.5), lvl(sh, -24), speechlike(1.2), lvl(breath, -30), speechlike(1.4)])
+        r = self.check(wav)
+        self.assertEqual([g for g in r["regions"] if g["kind"] == "noise"], [])
+        self.assertNotIn("denoise", r["advice"])
+
+    def test_low_rumble_in_a_pause_is_noise(self):
+        # a fan / traffic rumble (low-passed noise) in the middle of a pause, away from the words
+        from scipy.signal import butter, sosfilt
+        z = lambda s: np.zeros(int(SR * s), np.float32)  # noqa: E731
+        wav = np.concatenate([speechlike(1.6), z(1.4), speechlike(1.6)])
+        rumble = sosfilt(butter(4, 400, btype="lowpass", fs=SR, output="sos"), np.random.default_rng(9).standard_normal(int(SR * 0.6)))
+        a = int(SR * 2.0)
+        wav[a:a + len(rumble)] = (10 ** (-28 / 20) * rumble / np.sqrt((rumble ** 2).mean())).astype(np.float32)
+        r = self.check(wav)
+        best = max([overlap(g, 2.0, 2.6) for g in r["regions"] if g["kind"] == "noise"] or [0])
+        self.assertGreaterEqual(best, 0.4)
+
     def test_hum(self):
         speech = speechlike(4.0)
         self.assertEqual(self.check(speech + mains_hum(50, 4.0))["hum_hz"], 50)

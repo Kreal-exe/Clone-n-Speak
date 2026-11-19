@@ -3,7 +3,7 @@
 NSNotificationName const OVThemeDidChangeNotification = @"OVThemeDidChange";
 
 static NSString *const kPaletteKey = @"OVPalette";
-static NSString *const kDefaultPalette = @"applio";
+static NSString *const kDefaultPalette = @"classic";   // the calm blue look of 1.0; Applio is one of the choices
 
 static const char *const kRoleKeys[] = {
     "background", "surface", "field", "border", "text", "muted", "accent", "accentSoft",
@@ -70,6 +70,12 @@ NSColor *OVColor(OVRole role) {
 }
 
 + (NSString *)paletteId {
+    // 2.0.0 wrote "applio" (the black default) for everyone: move those Macs to the default once; a palette picked later stays
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    if (![d boolForKey:@"OVPaletteClassicMigrated"]) {
+        [d setBool:YES forKey:@"OVPaletteClassicMigrated"];
+        if ([[d persistentDomainForName:NSBundle.mainBundle.bundleIdentifier ?: @""][kPaletteKey] isEqual:@"applio"]) [d removeObjectForKey:kPaletteKey];
+    }
     return [NSUserDefaults.standardUserDefaults stringForKey:kPaletteKey] ?: kDefaultPalette;
 }
 

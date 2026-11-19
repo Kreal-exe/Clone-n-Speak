@@ -79,11 +79,6 @@ static void Squeezable(NSView *v) {
 - (void)setStringValue:(NSString *)v { [super setStringValue:v]; self.hidden = v.length == 0; }
 @end
 
-/// Field block with a muted hint line below it (built here, so nothing depends on OVFieldBlock's internals).
-static NSView *BlockWithHint(NSString *label, NSView *control, NSTextField *hint) {
-    return OVFillStack(@[OVFieldBlock(label, nil, control), hint], 6);
-}
-
 /// A modal one-line text question. nil when cancelled or empty.
 static NSString *AskName(NSString *title, NSString *button, NSString *initial) {
     NSAlert *a = [NSAlert new];
@@ -191,8 +186,7 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
 @property NSButton *sampleButton, *tuneButton, *adaptCheck, *pronButton;
 @property OVSegmented *quality, *moodPicker;
 @property NSTextField *counter, *status, *banner, *voiceHint, *detectedHint, *memoryLabel, *pronLabel, *pronDetail, *moodName;
-@property NSView *pronRow, *designRow;
-@property OVDisclosure *styleDisclosure;
+@property NSView *pronRow, *designRow, *voiceHeader;
 @property NSArray<OVSliderRow *> *styleSliders;
 @property OVSliderRow *speedRow;
 @property OVSwitch *improveSwitch;
@@ -222,8 +216,9 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
 @implementation OVSynthPage
 
 - (void)loadView {
-    // ── header and the "something is missing" banner
-    NSView *header = OVPageHeader(L(@"Speech"), L(@"Type text and speak it in a cloned voice."), nil);
+    // 2.1 layout, after 1.0: the voice on top, the text with Speak right under it and the result in the same card,
+    // every setting below. Nothing the 2.0 page could do is gone, it only moved.
+    // ── the "something is missing" banner
     self.banner = OVLabel(@"", 14, NSFontWeightMedium, nil);
     NSButton *fix = OVButtonHeight(OVGhostButton(L(@"Open setup"), nil, self, @selector(openSetup:)), 28);
     NSStackView *bannerRow = OVHStack(@[OVSymbol(@"exclamationmark.triangle", 16, OVColor(OVRoleWarn)), self.banner, OVSpacer(), fix], 10);
@@ -258,35 +253,42 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     NSButton *sounds = OVButtonHeight(OVGhostButton(L(@"Sound"), @"face.smiling", self, @selector(showSounds:)), 28);
     sounds.toolTip = L(@"Insert a sound: laughter, sigh, surprise…");
     NSStackView *tools = OVHStack(@[stress, sounds, OVSpacer(), self.counter], 8);
-    NSView *card1 = OVStepCard(1, @"doc.text", L(@"Text"), nil, OVFillStack(@[textArea, tools], 12));
 
-    // ── 2 · Voice and style
-    self.avatar = [OVAvatar avatarWithSize:28];
-    [self.avatar.widthAnchor constraintEqualToConstant:28].active = YES;
-    [self.avatar.heightAnchor constraintEqualToConstant:28].active = YES;
+    // ── voice (top of the page)
+    self.avatar = [OVAvatar avatarWithSize:44];
     self.voicePopup = [OVPopup popup];
     self.voicePopup.target = self;
     self.voicePopup.action = @selector(voicePicked:);
     self.voicePopup.autoenablesItems = NO;
     self.voicePopup.accessibilityLabel = L(@"Voice");
     Squeezable(self.voicePopup);
-    NSStackView *voiceControl = OVHStack(@[self.avatar, self.voicePopup], 10);
-    self.voiceHint = OVWrapLabel(@"", 13, OVColor(OVRoleMuted));
-    NSView *voiceBlock = BlockWithHint(L(@"Voice"), voiceControl, self.voiceHint);
+    [self.voicePopup.widthAnchor constraintGreaterThanOrEqualToConstant:260].active = YES;
+    [self.voicePopup.widthAnchor constraintLessThanOrEqualToConstant:440].active = YES;
+    self.voiceHint = OVLabel(@"", 13, NSFontWeightRegular, OVColor(OVRoleMuted));
+    self.voiceHint.lineBreakMode = NSLineBreakByTruncatingTail;
+    ShrinkOnly(self.voiceHint);
+    NSStackView *voiceTexts = OVVStack(@[OVLabel(L(@"Voice"), 12, NSFontWeightMedium, OVColor(OVRoleMuted)), self.voicePopup, self.voiceHint], 4);
+    voiceTexts.alignment = NSLayoutAttributeLeading;
+    [voiceTexts setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
 
     self.langPopup = [OVPopup popup];
     self.langPopup.target = self;
     self.langPopup.action = @selector(languagePicked:);
     self.langPopup.toolTip = L(@"Speech language. Auto-detect recognizes it from the text.");
     Squeezable(self.langPopup);
-    self.detectedHint = OVWrapLabel(@"", 13, OVColor(OVRoleMuted));
-    NSView *langBlock = BlockWithHint(L(@"Language"), OVFillPopup(self.langPopup), self.detectedHint);
+    self.langPopup.accessibilityLabel = L(@"Language");
+    [self.langPopup.widthAnchor constraintGreaterThanOrEqualToConstant:150].active = YES;
+    [self.langPopup.widthAnchor constraintLessThanOrEqualToConstant:200].active = YES;
+    self.detectedHint = OVLabel(@"", 13, NSFontWeightRegular, OVColor(OVRoleMuted));   // shown as the language's tooltip
     [self buildLanguageMenu];
 
     self.sampleButton = OVButtonHeight(OVGhostButton(L(@"Voice sample"), @"waveform", self, @selector(playSample:)), 28);
     self.tuneButton = OVButtonHeight(OVGhostButton(L(@"LoRA"), @"slider.horizontal.3", self, @selector(showTune:)), 28);
     self.tuneButton.toolTip = L(@"LoRA and accent removal");
-    NSView *cardAccessory = OVHStack(@[self.sampleButton, self.tuneButton], 8);
+    NSView *voiceButtons = OVHStack(@[self.sampleButton, self.tuneButton], 8);
+    NSStackView *voiceHeader = OVHStack(@[self.avatar, voiceTexts, OVSpacer(), voiceButtons], 14);
+    voiceHeader.alignment = NSLayoutAttributeCenterY;
+    self.voiceHeader = voiceHeader;
 
     // pronunciation of the selected voice in the language of the text, and its training
     self.pronLabel = OVLabel(@"", 14, NSFontWeightSemibold, nil);
@@ -343,7 +345,7 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
                            ^(double v) { return [NSString stringWithFormat:@"%.2f×", v]; }, retime);
     // the slider lines up with the Quality control: it sits below the height of a field label
     NSStackView *speedColumn = OVVStack(@[self.speedRow], 0);
-    speedColumn.edgeInsets = NSEdgeInsetsMake(31, 0, 0, 0);
+    speedColumn.edgeInsets = NSEdgeInsetsMake(21, 0, 0, 0);   // label (13 pt) + 5 pt: level with the Quality control
     OVFillWidth(@[self.speedRow], speedColumn);
     NSView *qualitySpeed = OVColumns(@[qualityBlock, speedColumn], 16);
 
@@ -410,10 +412,8 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     NSStackView *presetRow = OVHStack(@[self.presetPopup, presetMore], 8);
     presetRow.alignment = NSLayoutAttributeCenterY;
     NSView *presetBlock = OVFieldBlock(L(@"Preset"), L(@"Keeps the voice style, the file format and the effects chain."), presetRow);
-    NSStackView *styleContent = OVFillStack(@[presetBlock, sliderColumns, design, resetRow], 16);
-    self.styleDisclosure = [OVDisclosure disclosureWithTitle:L(@"Voice style") subtitle:L(@"Default") symbol:@"slider.horizontal.3" content:styleContent];
-    self.styleDisclosure.expanded = [NSUserDefaults.standardUserDefaults boolForKey:@"stylePanel"];
-    self.styleDisclosure.onToggle = ^(BOOL expanded) { [NSUserDefaults.standardUserDefaults setBool:expanded forKey:@"stylePanel"]; };
+    // the sliders are always in sight, as in 1.0 (2.0 hid them behind "Voice style")
+    NSStackView *styleContent = OVFillStack(@[sliderColumns, resetRow, presetBlock, design], 16);
 
     self.effects = [OVEffectsView new];
     NSArray *savedChain = [NSUserDefaults.standardUserDefaults arrayForKey:@"effectsChain"];
@@ -422,9 +422,7 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
 
     // the engine choice: OmniVoice (the controls below) or Edge TTS (OVEdgeTTS replaces them)
     self.edge = [OVEdgeTTS new];
-    self.omniBlock = OVFillStack(@[OVColumns(@[voiceBlock, langBlock], 16), self.pronRow, moodBlock, qualitySpeed, self.styleDisclosure, self.effects], 16);
-    NSView *card2 = OVStepCardWithAccessory(2, @"person.wave.2", L(@"Voice and style"), cardAccessory,
-        OVFillStack(@[self.edge.engineBlock, self.edge.view, self.omniBlock], 16));
+    self.omniBlock = OVFillStack(@[moodBlock, styleContent, qualitySpeed, self.pronRow, self.effects], 18);
 
     // ── 3 · Result
     self.improveSwitch = [OVSwitch new];
@@ -449,9 +447,13 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     [self.synthButton.widthAnchor constraintGreaterThanOrEqualToConstant:118].active = YES;
     self.stopButton = OVGhostButton(L(@"Stop"), nil, self, @selector(stop:));
     self.stopButton.hidden = YES;
-    self.batchButton = OVGhostButton(L(@"Batch…"), @"list.bullet.rectangle", self, @selector(showBatch:));
-    self.batchButton.toolTip = L(@"Speak many texts from a file or a list, with one voice and preset");
-    NSStackView *actionRow = OVHStack(@[improveBox, OVSpacer(), self.stopButton, self.batchButton, self.synthButton], 12);
+    self.batchButton = OVButtonHeight(OVGhostButton(@"", @"list.bullet.rectangle", self, @selector(showBatch:)), 36);   // icon only: Speak keeps the room
+    self.batchButton.accessibilityLabel = L(@"Batch…");
+    self.batchButton.toolTip = [NSString stringWithFormat:@"%@ — %@", L(@"Batch…"), L(@"Speak many texts from a file or a list, with one voice and preset")];
+    OVButtonHeight(self.synthButton, 38);
+    [self.synthButton.widthAnchor constraintGreaterThanOrEqualToConstant:150].active = YES;
+    NSStackView *actionRow = OVHStack(@[self.langPopup, improveBox, OVSpacer(), self.stopButton, self.batchButton, self.synthButton], 14);
+    actionRow.alignment = NSLayoutAttributeCenterY;
 
     self.progress = OVProgressBar();
     self.progress.hidden = YES;
@@ -469,7 +471,10 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     self.playerTitle.lineBreakMode = NSLineBreakByTruncatingTail;
     ShrinkOnly(self.playerTitle);
     self.abBar = [OVPlayerBar new];
-    self.playerBar = OVFillStack(@[self.playerTitle, self.abBar], 6);
+    self.saveAsButton = OVButtonHeight(OVGhostButton(L(@"Save as…"), @"square.and.arrow.down", self, @selector(saveAs:)), 28);
+    self.saveAsButton.toolTip = L(@"Save the last recording in this format wherever you like. New recordings are also saved next to the WAV in this format.");
+    NSStackView *playerHead = OVHStack(@[self.playerTitle, OVSpacer(), self.saveAsButton], 10);
+    self.playerBar = OVFillStack(@[playerHead, self.abBar], 6);
     self.playerBar.hidden = YES;
 
     // the file format of new recordings, and a copy to any place
@@ -478,16 +483,21 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     self.formatPopup.action = @selector(formatPicked:);
     self.formatPopup.accessibilityLabel = L(@"File format");
     FillFormatPopup(self.formatPopup, [OVSettings exportFormatId]);
-    self.saveAsButton = OVButtonHeight(OVGhostButton(L(@"Save as…"), @"square.and.arrow.down", self, @selector(saveAs:)), 28);
-    self.saveAsButton.toolTip = L(@"Save the last recording in this format wherever you like. New recordings are also saved next to the WAV in this format.");
-    NSStackView *exportRow = OVHStack(@[OVLabel(L(@"Format"), 13, NSFontWeightRegular, OVColor(OVRoleMuted)), self.formatPopup, self.saveAsButton, OVSpacer()], 10);
+    NSStackView *exportRow = OVHStack(@[OVLabel(L(@"Format"), 13, NSFontWeightRegular, OVColor(OVRoleMuted)), self.formatPopup, OVSpacer()], 10);
 
     self.memoryLabel = OVLabel(@"", 12, NSFontWeightMedium, OVColor(OVRoleMuted));
     self.memoryLabel.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
     self.memoryLabel.toolTip = L(@"Memory used by the speech engine and memory still free on this Mac");
     [self.memoryLabel setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSStackView *memoryRow = OVHStack(@[OVSpacer(), OVSymbol(@"memorychip", 12, OVColor(OVRoleMuted)), self.memoryLabel], 6);
-    NSView *card3 = OVStepCard(3, @"waveform", L(@"Result"), nil, OVFillStack(@[actionRow, self.progress, self.status, self.playerBar, exportRow, memoryRow], 12));
+    // ── the main card: text, Speak, result
+    NSBox *rule = [NSBox new];
+    rule.boxType = NSBoxSeparator;
+    NSView *mainCard = OVCard(OVFillStack(@[textArea, tools, rule, actionRow, self.progress, self.status, self.playerBar], 12), 20);
+
+    // ── settings: everything that shapes the take, below the work
+    NSView *settingsCard = OVStepCard(0, @"slider.horizontal.3", L(@"Settings"), nil,
+        OVFillStack(@[self.edge.engineBlock, self.edge.view, self.omniBlock, exportRow, memoryRow], 18));
 
     // ── recent takes
     NSButton *openFolder = OVButtonHeight(OVGhostButton(L(@"Open folder"), @"folder", self, @selector(openOutputs:)), 28);
@@ -521,7 +531,7 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     OVFillWidth(@[tscroll], takesBox);
     NSStackView *takesBlock = OVFillStack(@[takesHeader, OVCard(takesBox, 8)], 12);
 
-    self.view = OVPageScroll(@[header, self.bannerCard, card1, card2, card3, takesBlock]);
+    self.view = OVPageScroll(@[voiceHeader, self.bannerCard, mainCard, settingsCard, takesBlock]);
 
     NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
     [nc addObserver:self selector:@selector(reloadVoices) name:OVVoicesDidChangeNotification object:nil];
@@ -574,15 +584,12 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     NSString *mood = [NSUserDefaults.standardUserDefaults stringForKey:@"styleMood"] ?: @"neutral";
     NSArray<NSDictionary *> *moods = [OVSettings moods];
     NSUInteger idx = [[moods valueForKey:@"id"] indexOfObject:mood];
-    BOOL plain = [OVSettings styleIsNeutral] && fabs([NSUserDefaults.standardUserDefaults doubleForKey:@"speed"] - 1) < 0.005;
     if (idx == NSNotFound) {
         self.moodPicker.selectedIndex = -1;
         self.moodName.stringValue = L(@"Custom");
-        self.styleDisclosure.subtitle = L(@"Custom");
     } else {
         self.moodPicker.selectedIndex = idx;
         self.moodName.stringValue = moods[idx][@"title"];
-        self.styleDisclosure.subtitle = plain && [mood isEqualToString:@"neutral"] ? L(@"Default") : moods[idx][@"title"];
     }
     self.moodName.textColor = OVColor(OVRoleAccent);
 }
@@ -871,6 +878,7 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     }
     [NSUserDefaults.standardUserDefaults setObject:rep forKey:@"voice"];
     [self refreshVoiceHint];
+    [self refreshState];   // a new voice for the same text: Speak must be ready at once
 }
 
 - (void)playSample:(id)s {
@@ -913,6 +921,7 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     BOOL isAuto = [[OVLocale speechLanguageSetting] isEqualToString:@"auto"];
     self.detectedHint.stringValue = !isAuto ? L(@"Language chosen by hand")
         : code ? [NSString stringWithFormat:L(@"Detected in the text: %@"), [OVLocale nameForLanguage:code]] : L(@"Recognized from the text as you type");
+    self.langPopup.toolTip = [NSString stringWithFormat:@"%@\n%@", self.detectedHint.stringValue, L(@"Speech language. Auto-detect recognizes it from the text.")];
     if (self.langPopup.indexOfSelectedItem == 0) [self.langPopup synchronizeTitleAndSelectedItem];
     [self refreshVoiceHint];
 }
@@ -1195,9 +1204,9 @@ static BOOL IsVowel(unichar c) {
 /// Status and progress of this page's job come from the job manager, so they survive leaving the page.
 - (void)jobChanged:(NSNotification *)n {
     OVJob *j = n.object;
-    if (j && j == self.job && j.active) {
-        if (j.progress >= 0) self.progress.doubleValue = j.progress;
-        [self refreshState];
+    if (j && j == self.job) {
+        if (j.active && j.progress >= 0) self.progress.doubleValue = j.progress;
+        [self refreshState];   // also when it ends: the last state the button saw was "busy"
     }
 }
 
@@ -1231,6 +1240,7 @@ static BOOL IsVowel(unichar c) {
         [w showBarForPath:master];
         if ([NSUserDefaults.standardUserDefaults boolForKey:@"autoPlay"]) [[OVPlayer shared] play:master];
         [w.table scrollRowToVisible:0];
+        [w refreshState];   // the job (and the export) are over: Speak is enabled again (2.0 left it grey until some other event)
     };
     if (fmt == OVExportWAV) { finish(nil, nil); return; }
     self.exporting = YES;
@@ -1267,7 +1277,8 @@ static BOOL IsVowel(unichar c) {
     self.omniBlock.hidden = edge;
     self.improveBox.hidden = edge;
     self.batchButton.hidden = edge;
-    self.sampleButton.superview.hidden = edge;   // the accessory of the card header: Voice sample and LoRA
+    self.voiceHeader.hidden = edge;   // the cloned voice on top of the page: Edge picks its voice in Settings
+    self.langPopup.hidden = edge;
     self.edge.view.hidden = !edge;
     if (!edge) return;
     BOOL busy = self.edge.busy;

@@ -15,7 +15,12 @@
 #import <AVFoundation/AVFoundation.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-static const NSTimeInterval kMaxRecord = 15;
+/// How long a recording may run (Settings key "recordLimit", seconds; 1 min by default). A long one is fine: cloning
+/// picks the best stretch of the whole recording, and a take stopped by the limit is cut back to its last pause.
+static NSTimeInterval RecordLimit(void) {
+    double v = [[NSUserDefaults.standardUserDefaults stringForKey:@"recordLimit"] doubleValue];
+    return v >= 5 ? v : 60;
+}
 
 /// Page background that takes an audio file dropped anywhere on it.
 @interface OVAudioDropView : NSStackView
@@ -77,6 +82,8 @@ static const NSTimeInterval kMaxRecord = 15;
 @property (nullable) AVAudioRecorder *recorder;
 @property (nullable, copy) NSString *recordingVoiceId;  // the voice a recording belongs to ("" = a new voice)
 @property (nullable) NSTimer *recTimer;
+@property NSView *recordLimitPopup;
+@property NSTimeInterval recordLimitUsed;
 @end
 
 /// The page's wrapping status line: every new text goes back to the muted color (a warning sets its color after its text).
@@ -110,7 +117,7 @@ static const NSTimeInterval kMaxRecord = 15;
     self.table = [NSTableView new];
     [self.table addTableColumn:[[NSTableColumn alloc] initWithIdentifier:@"v"]];
     self.table.headerView = nil;
-    self.table.rowHeight = 52;
+    self.table.rowHeight = 44;
     self.table.style = NSTableViewStylePlain;
     self.table.backgroundColor = NSColor.clearColor;
     self.table.intercellSpacing = NSMakeSize(0, 2);
@@ -144,7 +151,10 @@ static const NSTimeInterval kMaxRecord = 15;
 
     self.playButton = OVPlayButton(self, @selector(playRef:));
     self.recordButton = OVGhostButton(L(@"Record"), @"mic.fill", self, @selector(record:));
-    self.refInfo = OVWrapLabel(@"", 13, OVColor(OVRoleMuted));
+    self.refInfo = OVLabel(@"", 13, NSFontWeightRegular, OVColor(OVRoleMuted));   // one line: 2.0 wrapped it letter by letter in a narrow window
+    self.refInfo.lineBreakMode = NSLineBreakByTruncatingTail;
+    [self.refInfo setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [self.refInfo.widthAnchor constraintGreaterThanOrEqualToConstant:120].active = YES;
     self.qualityMeter = [OVMeterBar new];
     self.qualityMeter.translatesAutoresizingMaskIntoConstraints = NO;
     [self.qualityMeter.widthAnchor constraintEqualToConstant:120].active = YES;
@@ -164,7 +174,12 @@ static const NSTimeInterval kMaxRecord = 15;
         // same condition as a drop on the page itself
         if (urls.firstObject) [weakSelf importDropped:urls.firstObject.path];
     }];
-    NSStackView *playRow = OVHStack(@[self.playButton, self.refInfo, OVSpacer(), self.recordButton], 12);
+    OVPopup *limit = OVDefaultsPopup(@[@[L(@"15 s"), @"15"], @[L(@"30 s"), @"30"], @[L(@"1 min"), @"60"], @[L(@"3 min"), @"180"]], @"recordLimit", nil, nil);
+    [limit.widthAnchor constraintEqualToConstant:92].active = YES;
+    limit.accessibilityLabel = L(@"Recording length");
+    limit.toolTip = L(@"How long a recording may run. Stop it yourself at any time; if it reaches the limit, it is cut back to the last pause so no word is cut in half. For cloning, the best part of a long recording is picked automatically.");
+    self.recordLimitPopup = limit;
+    NSStackView *playRow = OVHStack(@[self.playButton, self.refInfo, OVSpacer(), limit, self.recordButton], 12);
     playRow.alignment = NSLayoutAttributeCenterY;
     NSStackView *qualityRow = OVHStack(@[OVLabel(L(@"Quality"), 13, NSFontWeightMedium, OVColor(OVRoleMuted)), self.qualityMeter, OVSpacer()], 10);
     qualityRow.alignment = NSLayoutAttributeCenterY;
@@ -300,9 +315,15 @@ static const NSTimeInterval kMaxRecord = 15;
         if (![pinned containsObject:c]) { [self.sampleLangPopup addItemWithTitle:[OVLocale nameForLanguage:c]]; self.sampleLangPopup.lastItem.representedObject = c; }
     self.sampleLangPopup.target = self;
     self.sampleLangPopup.action = @selector(sampleLanguagePicked:);
-    NSView *voiceColumns = OVColumns(@[OVFieldBlock(L(@"Name"), nil, self.nameField),
-                                       OVFieldBlock(L(@"Language of the sample"), nil, self.sampleLangPopup)], 16);
-    NSView *voiceCard = OVStepCardWithAccessory(1, @"person.crop.circle", L(@"Voice"), nil, voiceColumns);
+    // name and language of the sample on one line, always (2.0 stacked them in a narrow window, in a card of their own)
+    NSView *langBlock = OVFieldBlock(L(@"Language of the sample"), nil, self.sampleLangPopup);
+    [langBlock.widthAnchor constraintEqualToConstant:210].active = YES;
+    NSView *nameBlock = OVFieldBlock(L(@"Name"), nil, self.nameField);
+    [nameBlock setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *voiceRow = OVHStack(@[nameBlock, langBlock], 12);
+    voiceRow.alignment = NSLayoutAttributeTop;
+    voiceRow.distribution = NSStackViewDistributionFill;
+    NSView *voiceCard = OVCard(voiceRow, 14);
 
     self.headerView = OVPageHeaderWrapped(L(@"New voice"), L(@"Clone a voice from 3–10 seconds of speech."), self.deleteButton, YES);
     NSScrollView *rightScroll = OVPageScroll(@[self.headerView, voiceCard, audioCard, textCard, actions, self.status, self.adaptedRow]);
@@ -519,8 +540,9 @@ static const NSTimeInterval kMaxRecord = 15;
     if (audio) {
         double d = OVAudioDuration(audio);
         [self updateTextHintForSample:audio seconds:d];
-        NSString *warn = d < 2.5 ? L(@"  · too short") : d > 20 ? L(@"  · longer than 20 s — trim it to 3–10 s") : @"";
-        BOOL bad = d < 2.5 || d > 20;
+        // a long recording is fine: cloning takes its best 6–14 s (cmd_clone → trim_sample)
+        NSString *warn = d < 2.5 ? L(@"  · too short") : d > 20 ? L(@"  · the best 6–14 s will be used for cloning") : @"";
+        BOOL bad = d < 2.5;
         for (NSView *old in [self.sampleBadge.arrangedSubviews copy]) { [self.sampleBadge removeArrangedSubview:old]; [old removeFromSuperview]; }
         [self.sampleBadge addArrangedSubview:OVBadge(bad ? OVFormatDuration(d) : L(@"OK"), bad ? OVRoleWarn : OVRoleOK)];
         self.refInfo.stringValue = [NSString stringWithFormat:@"%@ · %@%@", [self hasPending] ? L(@"New sample (not applied yet)") : L(@"Sample saved"), OVFormatDuration(d), warn];
@@ -533,6 +555,7 @@ static const NSTimeInterval kMaxRecord = 15;
         self.recordButton.image = [NSImage imageWithSystemSymbolName:@"mic.fill" accessibilityDescription:nil];
     }
     self.recordButton.enabled = !busy;
+    ((NSControl *)self.recordLimitPopup).enabled = !recording;
     BOOL playing = audio && [[OVPlayer shared].currentPath isEqualToString:audio] && [OVPlayer shared].playing;
     self.playButton.accessibilityLabel = playing ? L(@"Stop") : L(@"Listen");
     self.playButton.toolTip = self.playButton.accessibilityLabel;
@@ -623,13 +646,14 @@ static const NSTimeInterval kMaxRecord = 15;
     NSError *err = nil;
     self.recorder = [[AVAudioRecorder alloc] initWithURL:[NSURL fileURLWithPath:path] settings:settings error:&err];
     self.recorder.delegate = self;
-    if (![self.recorder recordForDuration:kMaxRecord]) {
+    self.recordLimitUsed = RecordLimit();
+    if (![self.recorder recordForDuration:self.recordLimitUsed]) {
         self.status.stringValue = err.localizedDescription ?: L(@"Couldn’t start recording");
         self.recorder = nil;
         return;
     }
     self.recordingVoiceId = self.voice.identifier ?: @"";
-    self.status.stringValue = L(@"Speak naturally in a quiet room. Recording stops automatically after 15 s.");
+    self.status.stringValue = [NSString stringWithFormat:L(@"Speak naturally in a quiet room. Stop when you are done (at most %@)."), OVFormatDuration(self.recordLimitUsed)];
     __weak typeof(self) w = self;
     self.recTimer = [NSTimer scheduledTimerWithTimeInterval:0.2 repeats:YES block:^(NSTimer *t) {
         w.recordButton.title = [NSString stringWithFormat:L(@"Stop  %@"), OVFormatDuration(w.recorder.currentTime)];
@@ -657,9 +681,22 @@ static const NSTimeInterval kMaxRecord = 15;
             [self refreshButtons];
             return;
         }
-        if (ok && OVAudioDuration(path) > 0.5) {
+        NSTimeInterval dur = ok ? OVAudioDuration(path) : 0;
+        BOOL cut = NO;
+        if (dur > 0.5 && self.recordLimitUsed > 0 && dur >= self.recordLimitUsed - 0.3) {
+            // the limit stopped it, likely mid-word: end at the last pause instead
+            NSTimeInterval end = OVLastPauseEnd(path, 4, 0.15);
+            NSString *tmp = [path.stringByDeletingPathExtension stringByAppendingString:@".cut.wav"];
+            if (end >= OVTrimMinKeep && end < dur - 0.05 && OVTrimAudioFile(path, tmp, 0, end, OVTrimDefaultFade, nil)) {
+                [NSFileManager.defaultManager removeItemAtPath:path error:nil];
+                cut = [NSFileManager.defaultManager moveItemAtPath:tmp toPath:path error:nil];
+                dur = OVAudioDuration(path);
+            }
+        }
+        if (dur > 0.5) {
             if ([self keepSample:path fresh:YES])
-                self.status.stringValue = L(@"Recording saved. Listen to it and enter (or transcribe) the text.");
+                self.status.stringValue = cut ? [NSString stringWithFormat:L(@"The recording reached the limit and was cut at the last pause (%@). Listen to it and enter (or transcribe) the text."), OVFormatDuration(dur)]
+                                              : L(@"Recording saved. Listen to it and enter (or transcribe) the text.");
         } else {
             self.status.stringValue = L(@"Recording failed.");
         }
@@ -669,6 +706,8 @@ static const NSTimeInterval kMaxRecord = 15;
 
 - (void)playRef:(id)s {
     NSString *a = [self currentAudio];
+    // while trimming, the sample's play button plays what the handles keep, the same as "Play selection"
+    if (a && self.trimming && [a isEqualToString:self.trimPath]) { [self playSelection:s]; return; }
     if (a) [[OVPlayer shared] toggle:a];
 }
 
@@ -806,7 +845,7 @@ static const NSTimeInterval kMaxRecord = 15;
     NSArray *issues = r[@"issues"];
     NSMutableArray *lines = [NSMutableArray array];
     if ([issues containsObject:@"short"]) [lines addObject:L(@"Too short — the model needs 3–10 seconds of speech.")];
-    if ([issues containsObject:@"long"]) [lines addObject:L(@"Longer than 15 s — trim it to the best 5–10 seconds.")];
+    if ([issues containsObject:@"long"]) [lines addObject:L(@"Longer than 15 s: cloning takes its best 6–14 s by itself. Trim it only to choose the part yourself.")];
     NSString *head = [NSString stringWithFormat:L(@"%d/100 · noise margin %.0f dB · %@"), [r[@"score"] intValue], [r[@"snr_db"] doubleValue],
                       OVFormatDuration([r[@"seconds"] doubleValue])];
     if (r[@"lead_silence_s"]) {
@@ -918,7 +957,8 @@ static NSString *TenthsTime(NSTimeInterval t) {
     self.waveform.hidden = NO;
     [self showTrimControls:YES];
     [self updateTrimInfo];
-    self.trimTimer = [NSTimer scheduledTimerWithTimeInterval:0.05 target:self selector:@selector(trimTick:) userInfo:nil repeats:YES];
+    self.trimTimer = [NSTimer timerWithTimeInterval:0.02 target:self selector:@selector(trimTick:) userInfo:nil repeats:YES];
+    [NSRunLoop.mainRunLoop addTimer:self.trimTimer forMode:NSRunLoopCommonModes];   // keeps the end handle exact while a handle is dragged, too
     [self refreshButtons];
     [self.view.window makeFirstResponder:self.waveform];
 }
@@ -935,7 +975,7 @@ static NSString *TenthsTime(NSTimeInterval t) {
     self.trimInfo.stringValue = [NSString stringWithFormat:L(@"Keeps %@ of %@"), TenthsTime(kept), TenthsTime(whole)];
     // the page's own wording for a sample the model can't use well (it warns, it doesn't block)
     self.trimWarn.stringValue = kept < 3 ? L(@"Too short — the model needs 3–10 seconds of speech.") :
-                                kept > 15 ? L(@"Longer than 15 s — trim it to the best 5–10 seconds.") : @"";
+                                kept > 15 ? L(@"Longer than 15 s: cloning takes its best 6–14 s by itself. Trim it only to choose the part yourself.") : @"";
     self.trimWarn.hidden = self.trimWarn.stringValue.length == 0;
     self.trimApplyButton.accessibilityLabel = [NSString stringWithFormat:@"%@. %@", L(@"Apply"), self.trimInfo.stringValue];
 }

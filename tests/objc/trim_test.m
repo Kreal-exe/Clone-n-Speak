@@ -122,6 +122,40 @@ static void testSelectionMath(void) {
         }
 }
 
+/// Tone / silence pieces, e.g. @[@2.0, @-0.4, @1.5] = 2 s tone, 0.4 s silence, 1.5 s tone.
+static NSString *MakePattern(NSString *name, NSArray<NSNumber *> *parts) {
+    double rate = 24000;
+    NSString *path = Tmp(name);
+    NSDictionary *st = @{AVFormatIDKey: @(kAudioFormatLinearPCM), AVSampleRateKey: @(rate), AVNumberOfChannelsKey: @1,
+                         AVLinearPCMBitDepthKey: @16, AVLinearPCMIsFloatKey: @NO, AVLinearPCMIsBigEndianKey: @NO};
+    AVAudioFile *f = [[AVAudioFile alloc] initForWriting:[NSURL fileURLWithPath:path] settings:st commonFormat:AVAudioPCMFormatFloat32 interleaved:NO error:nil];
+    for (NSNumber *p in parts) {
+        double sec = fabs(p.doubleValue);
+        AVAudioFrameCount n = (AVAudioFrameCount)llround(sec * rate);
+        AVAudioPCMBuffer *b = [[AVAudioPCMBuffer alloc] initWithPCMFormat:f.processingFormat frameCapacity:n];
+        b.frameLength = n;
+        for (AVAudioFrameCount i = 0; i < n; i++) b.floatChannelData[0][i] = p.doubleValue > 0 ? 0.5f * sinf(2 * M_PI * 220 * i / rate) : 0.0005f * sinf(2 * M_PI * 50 * i / rate);
+        [f writeFromBuffer:b error:nil];
+    }
+    return path;
+}
+
+static void testLastPause(void) {
+    // a word cut off by the limit: end in the middle of the pause before it
+    double t = OVLastPauseEnd(MakePattern(@"cut.wav", @[@2.0, @-0.4, @1.5]), 4, 0.15);
+    CHECK(t > 2.05 && t < 2.35, "cut word: %g", t);
+    // already ends in a pause: keep everything
+    double d = OVLastPauseEnd(MakePattern(@"tail.wav", @[@2.0, @-0.5]), 4, 0.15);
+    CHECK(fabs(d - 2.5) < 0.02, "quiet tail: %g", d);
+    // no pause at all within the look-back: keep everything
+    double c = OVLastPauseEnd(MakePattern(@"solid.wav", @[@3.0]), 2, 0.15);
+    CHECK(fabs(c - 3.0) < 0.02, "no pause: %g", c);
+    // a pause shorter than minPause is a gap between sounds, not a pause
+    double g = OVLastPauseEnd(MakePattern(@"gap.wav", @[@1.0, @-0.6, @1.0, @-0.05, @1.0]), 5, 0.15);
+    CHECK(g > 1.1 && g < 1.5, "short gap skipped: %g", g);
+    CHECK(OVLastPauseEnd(Tmp(@"missing.wav"), 4, 0.15) == 0, "missing file");
+}
+
 int main(void) {
     @autoreleasepool {
         gDir = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
@@ -130,6 +164,7 @@ int main(void) {
         testKeepsRateChannelsAndReplaces();
         testRefusesBadRanges();
         testSelectionMath();
+        testLastPause();
         [NSFileManager.defaultManager removeItemAtPath:gDir error:nil];
     }
     if (gFails) { printf("%d failure(s)\n", gFails); return 1; }

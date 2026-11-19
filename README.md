@@ -6,7 +6,7 @@ extra memory of a 16 GB Mac for the heavy engines.
 Clone'n'Speak is a native macOS app (Objective-C / AppKit) around the open
 [OmniVoice](https://github.com/k2-fsa/OmniVoice) model, running on Apple's [MLX](https://github.com/ml-explore/mlx)
 through [mlx-audio](https://github.com/Blaizzy/mlx-audio). You record 3 to 10 seconds of a voice, type text and get the
-text spoken in that voice in 600+ languages, with Ukrainian and Russian treated with particular care. Version 2.0 adds
+text spoken in that voice in any of 600+ languages, with the same quality in each. Version 2.0 adds
 what a voice workbench needs around that: RVC voice conversion, realtime voice change, model training, music removal
 and stems, an effects chain, batch speech, a local API and a page that says what leaves the Mac.
 
@@ -417,7 +417,7 @@ its repository. Only clone a voice with the consent of its owner.
 Clone'n'Speak — нативное macOS-приложение (Objective-C / AppKit) для открытой модели
 [OmniVoice](https://github.com/k2-fsa/OmniVoice), которая работает на фреймворке Apple [MLX](https://github.com/ml-explore/mlx)
 через [mlx-audio](https://github.com/Blaizzy/mlx-audio). Вы записываете 3–10 секунд голоса, вводите текст и получаете
-его озвучку этим голосом на 600+ языках; украинскому и русскому уделено особое внимание.
+его озвучку этим голосом на любом из 600+ языков — одинаково хорошо на каждом.
 
 Всё работает локально: без облака, аккаунтов и подписок. Несколько функций выходят в сеть, они помечены «Онлайн»,
 спрашивают разрешения и отключаются режимом «Офлайн».

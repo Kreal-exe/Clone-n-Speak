@@ -6,8 +6,43 @@ Clone'n'Speak 2.0 has a new look and gets the tools of a full voice workbench. T
 speaking text with it, is as light as before: the main engine still has no PyTorch and uses no memory when idle. The
 heavy engines are separate downloads for Macs with 16 GB of unified memory, and each one says so with a "16 GB" badge.
 
+**Speech, laid out like 1.0**
+- The voice is on top again, the text under it, and *Speak* right below the text with the language and *Auto-improve*
+  next to it. The result and its player appear in the same card.
+- All settings (engine, mood, sliders, preset, model's voice, quality and speed, pronunciation, effects, format) are
+  in one *Settings* card below. The style sliders are always in sight.
+- *Batch…* is an icon next to *Speak*; *Save as…* sits next to the player.
+
+**Calmer, more compact look**
+- New *Classic* palette, the blue of 1.0, is the default; Applio's black stays one of the choices in Settings →
+  Appearance.
+- The chosen segment is a light raised tile instead of a black one; play buttons are blue; cards have no step numbers
+  and smaller titles.
+- Everything is denser, closer to 1.0: controls 30 pt tall (were 36), tighter page and card spacing, 22 pt page
+  titles, 26 pt sidebar rows, the drop zone is one line instead of a block of format chips, and a voice's name and
+  sample language share one line.
+
+**Voices: recording and trimming**
+- A recording may run up to 15 s, 30 s, 1 min (default) or 3 min, picked next to *Record*. Stop it yourself at any
+  time; a take stopped by the limit is cut back to its last pause, so no word ends in half. Cloning still takes the best
+  6–14 s of a long recording by itself.
+- While trimming, the sample's play button plays only what the handles keep (as *Play selection* does), and stops at the
+  end handle — before *Apply*.
+
+**Wording**
+- The README and the Setup page no longer single out Ukrainian: the app speaks every language equally well.
+
+**Fixes**
+- *Speak* stayed grey after a take was finished (and after it was saved as M4A or MP3), so a new voice for the same
+  text could not be spoken until something else happened on the page. It is enabled again as soon as the take is done,
+  and picking a voice refreshes it.
+- The sample check no longer marks consonants (с, ш, ф), breaths and lip clicks as noise: a noise region now has to
+  sit inside a pause, at least 0.15 s away from the words, for 0.25 s or more. On nine real samples the old rule
+  flagged 9 spots, all glued to words; the new one flags none, and still finds a noise burst or a rumble in a pause.
+  "Denoise" is offered only where there is noise (or the noise margin is low).
+
 **New look**
-- Every page is redrawn on numbered cards with thin borders, in light and dark. There are eight palettes (Applio,
+- Every page is redrawn on cards with thin borders, in light and dark. There are nine palettes (Classic, the default — the blue of 1.0 — Applio,
   Amethyst, Crimson, Cyberpunk, Emerald, Midnight, Sunset, Halloween), each with a light and a dark version; pick one
   in Settings → Appearance.
 - The sidebar is grouped: Voice, Models & Training, Tools, System. It shows the version, the memory and the state of
@@ -53,6 +88,8 @@ heavy engines are separate downloads for Macs with 16 GB of unified memory, and 
   only that cut.
 - Silence and pauses the voice doesn't need are offered as one fix with how much it removes; the cleanup shortens
   pauses to 0.25 s, keeps every word, and says what it cut.
+- No more "Another operation is already in progress" while a voice is cloned: requests that arrive while the engine is
+  busy (the sample check, the preview, an engine status) wait their turn instead of failing.
 - A more compact sample card (Check · Compare · Trim in one row, one *Improve* menu) and a "…" menu for presets.
 
 **Models**

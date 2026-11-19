@@ -213,15 +213,8 @@ NSButton *OVMenuButton(NSButton *b, NSMenu *menu, void (^willOpen)(NSMenu *)) {
 
 NSView *OVCardHeader(NSInteger step, NSString *symbol, NSString *title, NSView *accessory) {
     NSMutableArray *views = [NSMutableArray array];
-    if (step > 0) {
-        OVBoxView *n = [OVBoxView boxWithFill:C(OVRoleAccentSoft) border:nil radius:7.5];
-        FixSize(n, 23, 23);
-        NSTextField *num = OVLabel([NSString stringWithFormat:@"%ld", (long)step], 12, NSFontWeightSemibold, C(OVRoleAccent));
-        [n addSubview:num];
-        Center(num, n);
-        [views addObject:n];
-    }
-    if (symbol.length) [views addObject:OVSymbol(symbol, 17, C(OVRoleText))];
+    (void)step;   // 2.1: no step numbers on cards, the order on the page is enough (1.0 had none)
+    if (symbol.length) [views addObject:OVSymbol(symbol, 15, C(OVRoleMuted))];
     [views addObject:OVSectionTitle(title)];
     [views addObject:OVSpacer()];
     if (accessory) [views addObject:accessory];
@@ -234,16 +227,16 @@ NSView *OVStepCard(NSInteger step, NSString *symbol, NSString *title, NSString *
     NSMutableArray *rows = [NSMutableArray arrayWithObject:header];
     if (subtitle.length) [rows addObject:OVWrapLabel(subtitle, 13, nil)];
     [rows addObject:content];
-    NSStackView *s = OVVStack(rows, 12);
+    NSStackView *s = OVVStack(rows, 10);
     OVFillWidth(rows, s);
-    return OVCard(s, 20);
+    return OVCard(s, 14);
 }
 
 NSView *OVStepCardWithAccessory(NSInteger step, NSString *symbol, NSString *title, NSView *accessory, NSView *content) {
     NSView *header = OVCardHeader(step, symbol, title, accessory);
-    NSStackView *s = OVVStack(@[header, content], 16);
+    NSStackView *s = OVVStack(@[header, content], 10);
     OVFillWidth(@[header, content], s);
-    return OVCard(s, 20);
+    return OVCard(s, 14);
 }
 
 NSStackView *OVFillStack(NSArray<NSView *> *views, CGFloat spacing) {
@@ -480,8 +473,23 @@ static const CGFloat kSegPad = 4, kSegH = 28;
     for (NSInteger i = 0; i < (NSInteger)self.titles.count; i++) {
         NSRect r = [self rectOfSegment:i];
         BOOL sel = i == self.selectedIndex;
-        if (sel) { [C(OVRoleCTA) setFill]; [[NSBezierPath bezierPathWithRoundedRect:r xRadius:9 yRadius:9] fill]; }
-        NSColor *fg = sel ? C(OVRoleCTAText) : C(OVRoleMuted);
+        // the chosen segment is a raised light tile, as in a macOS segmented control (1.0): only Speak carries the CTA colour
+        if (sel) {
+            NSBezierPath *tile = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(r, 0.5, 0.5) xRadius:9 yRadius:9];
+            [NSGraphicsContext saveGraphicsState];
+            NSShadow *sh = [NSShadow new];
+            sh.shadowColor = [NSColor colorWithWhite:0 alpha:0.12];
+            sh.shadowOffset = NSMakeSize(0, -1);
+            sh.shadowBlurRadius = 2;
+            [sh set];
+            [C(OVRoleSurface) setFill];
+            [tile fill];
+            [NSGraphicsContext restoreGraphicsState];
+            [C(OVRoleBorder) setStroke];
+            tile.lineWidth = 1;
+            [tile stroke];
+        }
+        NSColor *fg = sel ? C(OVRoleText) : C(OVRoleMuted);
         NSDictionary *a = @{NSFontAttributeName: self.segFont, NSForegroundColorAttributeName: fg};
         NSSize ts = [self.titles[i] sizeWithAttributes:a];
         NSImage *g = [self.symbols[i] length] ? Tinted(Glyph(self.symbols[i], 13, NSFontWeightMedium), fg) : nil;
@@ -646,38 +654,26 @@ BOOL OVConfirmProRun(NSWindow *w) {
     z.callback = cb;
     z.exts = exts;
     z.titleText = t;
-    OVBoxView *icon = [OVBoxView boxWithFill:C(OVRoleAccentSoft) border:nil radius:10];
-    FixSize(icon, 40, 40);
-    NSImageView *g = OVSymbol(@"arrow.up.doc", 18, C(OVRoleAccent));
+    // 2.1: one compact line — icon, title, and the formats in the hint (2.0 drew a ~190 pt block with a chip per format)
+    OVBoxView *icon = [OVBoxView boxWithFill:C(OVRoleAccentSoft) border:nil radius:8];
+    FixSize(icon, 30, 30);
+    NSImageView *g = OVSymbol(@"arrow.up.doc", 14, C(OVRoleAccent));
     [icon addSubview:g];
     Center(g, icon);
-    // title and hint wrap when the zone is narrow; the format chips wrap onto further lines (never squeezed into empty circles)
-    NSTextField *title = OVWrapLabel(t, 14, C(OVRoleText));
-    title.font = [NSFont systemFontOfSize:14 weight:NSFontWeightSemibold];
-    title.alignment = NSTextAlignmentCenter;
-    NSMutableArray *rows = [NSMutableArray arrayWithObjects:icon, title, nil];
-    NSMutableArray *fills = [NSMutableArray arrayWithObject:title];
-    if (h.length) {
-        NSTextField *hint = OVWrapLabel(h, 12, C(OVRoleMuted));
-        hint.alignment = NSTextAlignmentCenter;
-        [rows addObject:hint];
-        [fills addObject:hint];
-    }
-    if (exts.count) {
-        NSMutableArray *chips = [NSMutableArray array];
-        for (NSString *e in exts) [chips addObject:OVBadge(e.uppercaseString, OVRoleMuted)];
-        OVFlowRow *flow = [OVFlowRow new];
-        flow.centered = YES;
-        [flow setItems:chips];
-        [rows addObject:flow];
-        [fills addObject:flow];
-    }
-    NSStackView *s = OVVStack(rows, 8);
-    s.alignment = NSLayoutAttributeCenterX;
-    OVFillWidth(fills, s);
-    for (NSView *v in rows) v.accessibilityElement = NO;
+    NSTextField *title = OVWrapLabel(t, 13, C(OVRoleText));
+    title.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
+    NSMutableArray *texts = [NSMutableArray arrayWithObject:title];
+    if (h.length) [texts addObject:OVWrapLabel(h, 12, C(OVRoleMuted))];
+    NSStackView *col = OVVStack(texts, 2);
+    col.alignment = NSLayoutAttributeLeading;
+    OVFillWidth(texts, col);
+    [col setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *s = OVHStack(@[icon, col], 12);
+    s.alignment = NSLayoutAttributeCenterY;
+    for (NSView *v in @[icon, title, col]) v.accessibilityElement = NO;
+    for (NSView *v in texts) v.accessibilityElement = NO;
     [z addSubview:s];
-    OVPin(s, z, NSEdgeInsetsMake(22, 20, 22, 20));
+    OVPin(s, z, NSEdgeInsetsMake(10, 14, 10, 14));
     [z registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
     z.accessibilityLabel = h.length ? [NSString stringWithFormat:@"%@. %@", t, h] : t;
     return z;
@@ -908,9 +904,9 @@ NSView *OVEmptyState(NSString *symbol, NSString *title, NSString *text, NSArray<
 - (void)drawRect:(NSRect)dirty {
     [NSGraphicsContext saveGraphicsState];
     if (!self.enabled) CGContextSetAlpha(NSGraphicsContext.currentContext.CGContext, 0.4);
-    [[C(OVRoleText) colorWithAlphaComponent:self.isHighlighted ? 0.75 : 1] setFill];
+    [[C(OVRoleCTA) colorWithAlphaComponent:self.isHighlighted ? 0.75 : 1] setFill];   // blue play buttons, as in 1.0
     [[NSBezierPath bezierPathWithOvalInRect:self.bounds] fill];
-    NSImage *g = Tinted([self.image imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightBold]], C(OVRoleBackground));
+    NSImage *g = Tinted([self.image imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightBold]], C(OVRoleCTAText));
     if (g) [g drawInRect:NSMakeRect(round(NSMidX(self.bounds) - g.size.width / 2 + 0.5), round(NSMidY(self.bounds) - g.size.height / 2), g.size.width, g.size.height)
                 fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
     [NSGraphicsContext restoreGraphicsState];
@@ -1038,8 +1034,8 @@ void OVRepaintAll(void) {
 
 static NSAttributedString *PageTitleText(NSString *title) {
     return [[NSAttributedString alloc] initWithString:title ?: @"" attributes:@{
-        NSFontAttributeName: [NSFont systemFontOfSize:28 weight:NSFontWeightBold],
-        NSForegroundColorAttributeName: C(OVRoleText), NSKernAttributeName: @(-0.7)}];
+        NSFontAttributeName: [NSFont systemFontOfSize:22 weight:NSFontWeightBold],
+        NSForegroundColorAttributeName: C(OVRoleText), NSKernAttributeName: @(-0.4)}];
 }
 
 NSView *OVPageHeaderWrapped(NSString *title, NSString *subtitle, NSView *accessory, BOOL wrapSubtitle) {
@@ -1111,14 +1107,14 @@ void OVPageHeaderSetTitle(NSView *header, NSString *title) {
 }
 
 NSScrollView *OVPageScroll(NSArray<NSView *> *views) {
-    NSStackView *page = OVVStack(views, 16);
-    page.edgeInsets = NSEdgeInsetsMake(24, 28, 28, 28);
+    NSStackView *page = OVVStack(views, 12);
+    page.edgeInsets = NSEdgeInsetsMake(16, 20, 20, 20);   // 2.1: tighter (2.0: 24/28 and 16 between cards)
     OVFillWidth(views, page);
     return OVScrollPage(page);
 }
 
 NSView *OVFieldBlock(NSString *label, NSString *hint, NSView *control) {
-    NSTextField *l = OVLabel(label, 14, NSFontWeightSemibold, C(OVRoleText));
+    NSTextField *l = OVLabel(label, 13, NSFontWeightSemibold, C(OVRoleText));
     NSMutableArray *rows = [NSMutableArray arrayWithObjects:l, control, nil];
     NSTextField *h = hint.length ? OVWrapLabel(hint, 13, C(OVRoleMuted)) : nil;
     if (h) [rows addObject:h];
@@ -1129,8 +1125,8 @@ NSView *OVFieldBlock(NSString *label, NSString *hint, NSView *control) {
         named.accessibilityLabel = label;
         if ([named isKindOfClass:NSControl.class]) [((NSControl *)named).cell setAccessibilityLabel:label];   // cell-based controls
     }
-    NSStackView *s = OVVStack(rows, 8);
-    if (h) [s setCustomSpacing:6 afterView:control];
+    NSStackView *s = OVVStack(rows, 5);
+    if (h) [s setCustomSpacing:4 afterView:control];
     BOOL natural = [control isKindOfClass:NSButton.class] || [control isKindOfClass:OVSwitch.class] ||
                    [control isKindOfClass:OVSegmented.class] || [control isKindOfClass:NSImageView.class];
     NSMutableArray *fill = [NSMutableArray arrayWithObject:l];
@@ -1254,7 +1250,7 @@ NSView *OVColumns(NSArray<NSView *> *cols, CGFloat gap) {
     CGFloat w = 120;
     NSDictionary *a = @{NSFontAttributeName: [NSFont systemFontOfSize:13]};
     for (NSMenuItem *it in self.itemArray) w = MAX(w, ceil([it.title sizeWithAttributes:a].width) + 12 + 14 + 11 + 8);
-    return NSMakeSize(w, 36);
+    return NSMakeSize(w, 30);   // 2.1: Mac-sized controls (2.0: 36)
 }
 - (void)setEnabled:(BOOL)e { [super setEnabled:e]; self.needsDisplay = YES; }
 - (BOOL)acceptsFirstResponder { return self.enabled; }

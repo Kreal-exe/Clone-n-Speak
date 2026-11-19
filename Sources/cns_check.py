@@ -65,30 +65,31 @@ def _pitched_frames(wav, nframes):
     return np.convolve(out.astype(np.int8), np.ones(3, dtype=np.int8), mode="same") > 0
 
 
+NOISE_MARGIN_S = 0.15   # sound this close to a voiced frame belongs to the word: consonants (с, ш, ф), breaths, lip clicks
+NOISE_CORE_S = 0.25     # a noise region needs this much noise beyond that margin, inside a pause
+
+
 def _noise_regions(db, pitched):
-    """0.5 s windows that are mostly voiceless and clearly louder than the noise floor of the file."""
+    """Noise inside pauses: voiceless stretches clearly louder than the file's noise floor that reach at least
+    NOISE_CORE_S beyond NOISE_MARGIN_S from any voiced frame. Voiceless sound attached to words (consonants,
+    breaths, clicks) is speech, not noise: measured on nine real samples, every region the 2.0 rule flagged touched a
+    word (0.00–0.09 s away) and most held voiced frames, while a real noise burst sat 0.18 s and more from speech.
+    Noise under the speech itself shows as a small noise margin in the quality report, not as a region."""
     import numpy as np
     n = len(db)
-    win = int(round(0.5 / FRAME))
-    if n < win:
+    if n < 4:
         return []
     floor = max(float(np.percentile(db, 10)), -60.0)
-    nonvoice = ~pitched
-    flagged = nonvoice & (db >= floor + 10)
-    hits = []
-    for s in range(0, n - win + 1, 3):
-        nv = int(nonvoice[s:s + win].sum())
-        fl = int(flagged[s:s + win].sum())
-        hits.append(nv >= win / 2 and fl >= win / 2 and fl >= 0.6 * nv)
-    runs = []
-    for a, b in _runs(np.array(hits)):
-        lo, hi = a * 3, (b - 1) * 3 + win
-        idx = np.flatnonzero(flagged[lo:hi])
-        if len(idx):
-            runs.append((lo + int(idx[0]), lo + int(idx[-1]) + 1))
+    m = int(round(NOISE_MARGIN_S / FRAME))
+    near = np.convolve(pitched.astype(np.int8), np.ones(2 * m + 1, dtype=np.int8))[m:m + n] > 0   # "same" grows when the file is shorter than the kernel
+    loud = ~pitched & (db >= floor + 10)
+    core_frames = loud & ~near
+    need = int(round(NOISE_CORE_S / FRAME))
     out = []
-    for a, b in _merge(runs, 2):
-        excess = float(db[a:b][flagged[a:b]].mean()) - floor - 10
+    for a, b in _merge(_runs(loud), 2):
+        if int(core_frames[a:b].sum()) < need:
+            continue
+        excess = float(db[a:b][loud[a:b]].mean()) - floor - 10
         out.append(_region(a * FRAME, b * FRAME, "noise", 0.3 + excess / 25.0))
     return out
 
