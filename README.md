@@ -5,10 +5,9 @@ extra memory of a 16 GB Mac for the heavy engines.
 
 Clone'n'Speak is a native macOS app (Objective-C / AppKit) around the open
 [OmniVoice](https://github.com/k2-fsa/OmniVoice) model, running on Apple's [MLX](https://github.com/ml-explore/mlx)
-through [mlx-audio](https://github.com/Blaizzy/mlx-audio). You record 3 to 10 seconds of a voice, type text and get the
-text spoken in that voice in any of 600+ languages, with the same quality in each. Version 2.0 adds
-what a voice workbench needs around that: RVC voice conversion, realtime voice change, model training, music removal
-and stems, an effects chain, batch speech, a local API and a page that says what leaves the Mac.
+through [mlx-audio](https://github.com/Blaizzy/mlx-audio). You record a few seconds of a voice, type text and get it
+spoken in that voice in any of 600+ languages. Version 2.1 gives a voice more than one feeling: a sample per mood,
+recorded by hand or found in a long recording.
 
 Everything runs locally. There is no cloud, no account and no subscription. The few features that use the network are
 marked Online, ask first and are switched off by Offline mode.
@@ -16,11 +15,34 @@ marked Online, ask first and are switched off by Offline mode.
 [Русская версия ↓](#русский)
 
 <p align="center">
-  <img src="docs/screenshots/voices-dark.png" width="49%" alt="Voices, dark theme">
-  <img src="docs/screenshots/voices-light.png" width="49%" alt="Voices, light theme">
+  <img src="docs/screenshots/synth-light.png" width="49%" alt="Speech, light theme">
+  <img src="docs/screenshots/synth-dark.png" width="49%" alt="Speech, dark theme">
 </p>
 
-## What is in 2.0
+## What is new in 2.1: moods
+
+A cloned voice takes its feeling from its sample: sliders can bend the melody, pace and pitch of a take, but they can't
+make it sound happy or sad. So a voice now keeps **one sample per mood** — neutral, calm, cheerful, energetic, serious,
+warm, sad, storyteller.
+
+- **Moods card** (Voices page): record each mood from the microphone or pick a file, listen, replace or remove it.
+  Every sample is cloned into its own voice profile, and Whisper writes down what it says.
+- **From a long recording…**: give it an interview, a podcast or a show up to 90 minutes. The app finds where each
+  person speaks, picks this voice (the one most like its sample, or the one who speaks most), cuts it into 6–14 s
+  stretches in its pauses, and suggests three stretches per mood by intonation — pitch, melody range, loudness,
+  syllable rate, brightness and pauses, compared with this person's own way of speaking. You listen, keep what sounds
+  right and save. It uses the voice-likeness model the app already has; nothing new is downloaded.
+- **Speech page**: a mood the voice has its own sample for is spoken from that sample ("Cheerful · own sample").
+
+The picks are made by intonation, not by an emotion detector, so the choice is yours: on eight takes of one voice, one
+per mood, the right mood came first for 4 and was among the three suggestions for 5 (by chance: 1 and 3).
+
+<p align="center">
+  <img src="docs/screenshots/voices-moods-light.png" width="49%" alt="Moods card, light theme">
+  <img src="docs/screenshots/voices-moods-dark.png" width="49%" alt="Moods card, dark theme">
+</p>
+
+## What is in 2.x
 
 The sidebar groups the pages. A "16 GB" badge marks the pro features that need a Mac with 16 GB of unified memory:
 they are visible on every Mac, install on request, and on a smaller Mac the app warns before they start and lets you go
@@ -33,21 +55,27 @@ on.
 | Tools | Audio Tools, Separation |
 | System | Jobs, API & Bridge, Plugins (16 GB), Data & Privacy, Settings, Setup |
 
-### Speech and Voices
+### Speech
 
-Type text, pick a cloned voice, speak. The Speech page keeps the voice style (mood, intonation, energy, pitch, tone,
-speed, pauses) in a "Voice style" block, with presets that also remember the file format and the effects chain.
-Results export as WAV, M4A, FLAC or ALAC, and as MP3 or OGG when ffmpeg is installed. The player has a scrubber and an
-A/B switch between the dry take and the processed one. Batch speech reads a whole .txt, .md or .srt file, or one line per
-file. Edge TTS (Microsoft, online) is a second engine, and its result can be passed through an RVC model.
+The voice is on top, the text under it, and **Speak** right below the text, with the language and Auto-improve next to
+it. The take and its player appear in the same card. Everything that shapes the take is in one Settings card below:
+engine, mood, the style sliders (intonation, energy, pitch, tone, pauses, volume), presets, the model's own voice,
+quality and speed, pronunciation training, effects and the file format. Results export as WAV, M4A, FLAC or ALAC, and
+as MP3 or OGG when ffmpeg is installed. Batch speech reads a whole .txt, .md or .srt file, or one line per file. Edge
+TTS (Microsoft, online) is a second engine, and its result can be passed through an RVC model.
 
-The Voices page checks a sample for loudness, noise, clipping, silence at the edges and long pauses, marks the problem
-spots on the waveform, and compares several samples of one voice. *Improve sample* cleans it with DeepFilterNet, removes
-music, shortens pauses and normalizes the level.
+### Voices
+
+Record a sample (up to 15 s, 30 s, 1 min or 3 min — a take stopped by the limit is cut back to its last pause, so no
+word ends in half), drop a file, or take the sound of a video. A long recording is fine: cloning uses its best 6–14 s.
+The sample check measures loudness, noise, clipping, silence at the edges and long pauses, and marks the problem spots
+on the waveform; noise is only marked inside pauses, so consonants and breaths next to words are not taken for it.
+*Trim* cuts the edges by hand, and while you trim, the play button plays only what the handles keep. *Improve* cleans
+the sample with DeepFilterNet, removes music, shortens pauses and evens out the level; the original is kept.
 
 <p align="center">
-  <img src="docs/screenshots/synth-dark.png" width="49%" alt="Speech: mood, quality, voice style and presets">
-  <img src="docs/screenshots/synth-light.png" width="49%" alt="Speech, light theme">
+  <img src="docs/screenshots/voices-light.png" width="49%" alt="Voices, light theme">
+  <img src="docs/screenshots/voices-dark.png" width="49%" alt="Voices, dark theme">
 </p>
 
 ### Audio Tools and Separation
@@ -64,7 +92,7 @@ Separation removes the music and keeps the voice, or the reverse. That works on 
   <img src="docs/screenshots/separator-dark.png" width="49%" alt="Separation">
 </p>
 
-### Convert, Realtime and Voice Blender (16 GB)
+### Convert, Realtime, Training and Voice Blender (16 GB)
 
 Convert re-voices a recording with an RVC model (pitch, rmvpe / crepe / fcpe, index rate, protect, volume envelope,
 formant, autotune, cleanup) or with your own cloned voice through Seed-VC. Realtime changes your voice live through
@@ -77,8 +105,8 @@ a folder of recordings, with a dataset check, an overtraining warning and resume
   <img src="docs/screenshots/realtime-dark.png" width="49%" alt="Realtime">
 </p>
 <p align="center">
-  <img src="docs/screenshots/training-dark.png" width="49%" alt="Training, dark theme">
   <img src="docs/screenshots/training-light.png" width="49%" alt="Training, light theme">
+  <img src="docs/screenshots/training-dark.png" width="49%" alt="Training, dark theme">
 </p>
 
 ### Models, Jobs, API and plugins
@@ -100,15 +128,119 @@ processes and are off until you switch them on.
 
 ### Themes
 
-Eight palettes (Applio, Amethyst, Crimson, Cyberpunk, Emerald, Midnight, Sunset, Halloween), each in light and dark.
-Choose one in Settings → Appearance.
+Nine palettes, each in light and dark: Classic (the default, the blue of 1.0), Applio, Amethyst, Crimson, Cyberpunk,
+Emerald, Midnight, Sunset and Halloween. Choose one in Settings → Appearance.
 
 <p align="center">
   <img src="docs/screenshots/voices-emerald-dark.png" width="49%" alt="Emerald palette, dark">
   <img src="docs/screenshots/models-emerald-light.png" width="49%" alt="Emerald palette, light">
 </p>
 
-## Why it is light
+## Requirements
+
+- Mac with Apple Silicon (M1 or newer), macOS 13 Ventura or later
+- 8 GB of memory is enough for the main features: cloning, speech, moods, Audio Tools, music removal
+- Pro features (Convert, Realtime, Training, Voice Blender, full stems, plugins) need a Mac with 16 GB of unified memory
+- About 3 GB of free disk space for the main engine and model; each pro engine is an extra download of a few GB, with
+  the size shown before it starts
+- Internet on first launch, for the engine and the model
+
+## Install
+
+Download `CloneNSpeak-vx.y.z.dmg` from [Releases](../../releases), open it and drag the app to *Applications*.
+
+The build is not notarized, so macOS says it “could not verify” the app. Double-click **Allow Clone'n'Speak to open**
+in the disk image (it clears the quarantine flag and opens the app), or do the same by hand:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Clone'n'Speak.app"
+open "/Applications/Clone'n'Speak.app"
+```
+
+Or: *System Settings → Privacy & Security* → **Open Anyway** (on macOS 15 “right-click → Open” no longer works).
+Voices, settings and models from earlier versions are kept.
+
+## Privacy and offline use
+
+Voices, recordings, models and history stay on this Mac. Nothing is uploaded unless you use a feature marked Online:
+
+| Feature | Goes to | What is sent |
+|---|---|---|
+| Edge TTS | Microsoft speech servers | the text you want to hear |
+| YouTube import | YouTube | the video link you paste |
+| Bridge | Cloudflare, through a tunnel | the requests of your devices and the results |
+| Model and engine downloads | Hugging Face, GitHub | the names of the files you download |
+| Plugin network access | what the plugin asks for | whatever the plugin sends |
+
+The **Data & Privacy** page shows when each of them was last used, where every folder lives, and has a button to reveal
+or delete it. **Offline mode** (Settings) refuses all of them, model downloads included, and everything local keeps
+working. The local API listens on 127.0.0.1 only and is off by default. Voice conversion, training and separation run
+as separate processes; in the 2.0 checks they ran with the network denied. Downloaded engines and weights are pinned to
+exact versions and checked by hash.
+
+## Model licenses
+
+The app's own code is MIT. The weights of the models it can download have their own licenses, and the app bundles none
+of them. They are fetched on request, and the app marks the ones whose license it could not confirm.
+
+- **Kim_Vocal_2** (vocal separation), **BS-Roformer** (viperx, vocal separation) and the **dereverb** model (anvuew)
+  have unverified weight licenses. Their authors state no license for the weights, and the dereverb model was
+  fine-tuned from Kim's vocal model, so it carries the same doubt. The app marks all three "license unverified",
+  downloads them only when you press the button, and leaves the decision to you. If you plan to use the results
+  commercially, check with the rights holders first.
+- **htdemucs** (Meta) is under the MIT license of its repository, which gives the weights no separate terms. It is the
+  licensed fallback for vocals and stems.
+- OmniVoice is Apache-2.0. Other weights keep their authors' licenses.
+
+## Credits
+
+- [OmniVoice](https://github.com/k2-fsa/OmniVoice) by k2-fsa (Apache-2.0): the voice model.
+- [MLX](https://github.com/ml-explore/mlx) and [mlx-audio](https://github.com/Blaizzy/mlx-audio): the engine on Apple Silicon.
+- [Applio](https://github.com/IAHispano/Applio) by IAHispano (MIT): the RVC engine behind Convert, Realtime and
+  Training, fetched from a pinned commit and run as a separate process. The Applio palette follows its look.
+- [Seed-VC](https://github.com/Plachtaa/seed-vc) by Plachtaa (GPL-3.0): optional download for cloned-voice conversion
+  and the native narrator, run as a separate program and not part of the app.
+- [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) (MIT),
+  [Demucs](https://github.com/facebookresearch/demucs) (MIT), the
+  [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) model releases and anvuew's dereverb
+  model: music removal and stems.
+- [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) (MIT or Apache-2.0): noise cleanup.
+- [Whisper](https://github.com/openai/whisper) (MIT) on MLX for transcripts and clarity checks, and
+  [SpeechBrain](https://github.com/speechbrain/speechbrain) ECAPA (Apache-2.0) for voice likeness.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) for YouTube import,
+  [edge-tts](https://github.com/rany2/edge-tts) (LGPL-3.0) for Edge TTS and Cloudflare's cloudflared for Bridge, each
+  downloaded on request.
+
+## Build from source
+
+Only the Xcode Command Line Tools are needed (`xcode-select --install`). One script compiles with clang in a
+temporary folder (nothing is written into the project), signs ad hoc, installs into `/Applications` and opens the app
+(a running copy is quit first):
+
+```bash
+./build.sh          # build, install /Applications/Clone'n'Speak.app and open it (~10 s)
+./build.sh --test   # run the Python tests first
+./build.sh --zip    # + dist/CloneNSpeak-v<version>.zip for a release
+./build.sh --dmg    # + dist/CloneNSpeak-v<version>.dmg (app, Applications link, “Allow Clone'n'Speak to open” script)
+INSTALL_DIR=~/Applications ./build.sh   # install somewhere else
+```
+
+- Tests: `./build.sh --test`, or `python3 -m unittest discover -s tests` (needs `pip install num2words numpy scipy`;
+  `--test` uses the app's own Python runtime when it is installed)
+- Translations: `python3 tools/strings.py check`
+- Xcode project: `python3 tools/gen_xcodeproj.py`
+- Signed & notarized dmg and zip: `SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=notary ./build.sh --dmg --zip`.
+- Releasing: bump `CFBundleShortVersionString` in `Sources/Info.plist`, add a `## x.y.z` section to `CHANGELOG.md`,
+  build with `./build.sh --zip --dmg`, tag `vx.y.z` and publish the release with that section as its notes
+  (`tools/release_notes.py x.y.z` prints them). The Release workflow in `.github/workflows` does the same when GitHub
+  Actions are on.
+
+## Legacy: 1.x
+
+What follows is the description of the 1.x line — the engine and the measurements behind it. It still holds for 2.x:
+the speech engine is the same. Where 2.x changed something, the sections above say so.
+
+### Why it is light
 
 | | Clone'n'Speak | OmniVoice on PyTorch |
 |---|---|---|
@@ -124,7 +256,7 @@ quality; text is spoken sentence by sentence, so memory doesn't grow with the te
 The app shows the engine's memory and the free memory live, and on Macs with less RAM you can switch to 8-bit.
 
 
-## Cloning and speech in detail
+### Cloning and speech in detail
 
 - **Voice cloning from 3–10 seconds** — pick a file, drop it on the window or record from the microphone.
   - *Sample language*: detected automatically from the recording (or pick it by hand).
@@ -173,7 +305,7 @@ The app shows the engine's memory and the free memory live, and on Macs with les
 - Live memory meter: how much the engine uses and how much is still free.
 - English and Russian interface, light and dark themes, ~500 KB native binary.
 
-## Tips for a great clone
+### Tips for a great clone
 
 1. **A sample in the language you will synthesize is still the best start.** For another language *accent removal*
    (on by default, under the sliders button) makes the first phrase take about two minutes longer while the voice
@@ -192,103 +324,6 @@ The app shows the engine's memory and the free memory live, and on Macs with les
    *Models → Add your own model or LoRA*. (As of now there are no public Ukrainian OmniVoice adapters; OmniVoice was
    pre-trained on ~1,850 hours of Ukrainian, so a clean Ukrainian sample already gives native pronunciation.)
 
-
-## Requirements
-
-- Mac with Apple Silicon (M1 or newer), macOS 13 Ventura or later
-- 8 GB of memory is enough for the main features: cloning, speech, Audio Tools, music removal
-- Pro features (Convert, Realtime, Training, Voice Blender, full stems, plugins) need a Mac with 16 GB of unified memory
-- About 3 GB of free disk space for the main engine and model; each pro engine is an extra download of a few GB, with
-  the size shown before it starts
-- Internet on first launch, for the engine and the model
-
-## Install
-
-Download `CloneNSpeak-vx.y.z.dmg` from [Releases](../../releases), open it and drag the app to *Applications*.
-
-The build is not notarized, so macOS says it “could not verify” the app. Double-click **Allow Clone'n'Speak to open**
-in the disk image (it clears the quarantine flag and opens the app), or do the same by hand:
-
-```bash
-xattr -dr com.apple.quarantine "/Applications/Clone'n'Speak.app"
-open "/Applications/Clone'n'Speak.app"
-```
-
-Or: *System Settings → Privacy & Security* → **Open Anyway** (on macOS 15 “right-click → Open” no longer works).
-Voices, settings and models from 1.0.x are kept.
-
-## Privacy and offline use
-
-Voices, recordings, models and history stay on this Mac. Nothing is uploaded unless you use a feature marked Online:
-
-| Feature | Goes to | What is sent |
-|---|---|---|
-| Edge TTS | Microsoft speech servers | the text you want to hear |
-| YouTube import | YouTube | the video link you paste |
-| Bridge | Cloudflare, through a tunnel | the requests of your devices and the results |
-| Model and engine downloads | Hugging Face, GitHub | the names of the files you download |
-| Plugin network access | what the plugin asks for | whatever the plugin sends |
-
-The **Data & Privacy** page shows when each of them was last used, where every folder lives, and has a button to reveal
-or delete it. **Offline mode** (Settings) refuses all of them, model downloads included, and everything local keeps
-working. The local API listens on 127.0.0.1 only and is off by default. Voice conversion, training and separation run
-as separate processes; in the 2.0 checks they ran with the network denied. Downloaded engines and weights are pinned to
-exact versions and checked by hash.
-
-## Model licenses
-
-The app's own code is MIT. The weights of the models it can download have their own licenses, and the app bundles none
-of them. They are fetched on request, and the app marks the ones whose license it could not confirm.
-
-- **Kim_Vocal_2** (vocal separation), **BS-Roformer** (viperx, vocal separation) and the **dereverb** model (anvuew)
-  have unverified weight licenses. Their authors state no license for the weights, and the dereverb model was
-  fine-tuned from Kim's vocal model, so it carries the same doubt. The app marks all three "license unverified",
-  downloads them only when you press the button, and leaves the decision to you. If you plan to use the results
-  commercially, check with the rights holders first.
-- **htdemucs** (Meta) is under the MIT license of its repository, which gives the weights no separate terms. It is the
-  licensed fallback for vocals and stems.
-- OmniVoice is Apache-2.0. Other weights keep their authors' licenses.
-
-## Credits
-
-- [OmniVoice](https://github.com/k2-fsa/OmniVoice) by k2-fsa (Apache-2.0): the voice model.
-- [MLX](https://github.com/ml-explore/mlx) and [mlx-audio](https://github.com/Blaizzy/mlx-audio): the engine on Apple Silicon.
-- [Applio](https://github.com/IAHispano/Applio) by IAHispano (MIT): the RVC engine behind Convert, Realtime and
-  Training, fetched from a pinned commit and run as a separate process. The 2.0 interface follows its look.
-- [Seed-VC](https://github.com/Plachtaa/seed-vc) by Plachtaa (GPL-3.0): optional download for cloned-voice conversion
-  and the native narrator, run as a separate program and not part of the app.
-- [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) (MIT),
-  [Demucs](https://github.com/facebookresearch/demucs) (MIT), the
-  [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) model releases and anvuew's dereverb
-  model: music removal and stems.
-- [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) (MIT or Apache-2.0): noise cleanup.
-- [Whisper](https://github.com/openai/whisper) (MIT) on MLX for transcripts and clarity checks, and
-  [SpeechBrain](https://github.com/speechbrain/speechbrain) ECAPA (Apache-2.0) for voice likeness.
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) for YouTube import,
-  [edge-tts](https://github.com/rany2/edge-tts) (LGPL-3.0) for Edge TTS and Cloudflare's cloudflared for Bridge, each
-  downloaded on request.
-
-## Build from source
-
-Only the Xcode Command Line Tools are needed (`xcode-select --install`). One script compiles with clang in a
-temporary folder (nothing is written into the project), signs ad hoc, installs into `/Applications` and opens the app (a running copy is quit first):
-
-```bash
-./build.sh          # build, install /Applications/Clone'n'Speak.app and open it (~10 s)
-./build.sh --test   # run the Python tests first
-./build.sh --zip    # + dist/CloneNSpeak-v<version>.zip for a release
-./build.sh --dmg    # + dist/CloneNSpeak-v<version>.dmg (app, Applications link, “Allow Clone'n'Speak to open” script)
-INSTALL_DIR=~/Applications ./build.sh   # install somewhere else
-```
-
-- Tests: `./build.sh --test`, or `python3 -m unittest discover -s tests` (needs `pip install num2words numpy scipy`;
-  `--test` uses the app's own Python runtime when it is installed)
-- Translations: `python3 tools/strings.py check`
-- Xcode project: `python3 tools/gen_xcodeproj.py`
-- Signed & notarized dmg and zip: `SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=notary ./build.sh --dmg --zip`.
-- Releasing: bump `CFBundleShortVersionString` in `Sources/Info.plist`, add a `## x.y.z` section to `CHANGELOG.md`
-  and push to `main`. GitHub Actions runs the tests, builds the dmg and zip, tags `vx.y.z` and publishes the release with
-  that section as its notes (`tools/release_notes.py x.y.z` shows them). Nothing is built or uploaded by hand.
 
 ### How it works
 
@@ -398,7 +433,6 @@ PyTorch and several times slower. Not worth a second engine; OmniVoice stays the
 | `~/Library/Application Support/Clone'n'Speak` | Python engine, optimized models, voices, logs |
 | `~/Music/Clone'n'Speak` | generated WAV files |
 
-
 ## License
 
 MIT, see [LICENSE](LICENSE). OmniVoice © k2-fsa (Apache-2.0); model weights keep their authors' licenses (see
@@ -416,27 +450,86 @@ its repository. Only clone a voice with the consent of its owner.
 
 Clone'n'Speak — нативное macOS-приложение (Objective-C / AppKit) для открытой модели
 [OmniVoice](https://github.com/k2-fsa/OmniVoice), которая работает на фреймворке Apple [MLX](https://github.com/ml-explore/mlx)
-через [mlx-audio](https://github.com/Blaizzy/mlx-audio). Вы записываете 3–10 секунд голоса, вводите текст и получаете
-его озвучку этим голосом на любом из 600+ языков — одинаково хорошо на каждом.
+через [mlx-audio](https://github.com/Blaizzy/mlx-audio). Вы записываете несколько секунд голоса, вводите текст и получаете
+его озвучку этим голосом на любом из 600+ языков. В версии 2.1 у голоса появились настроения: образец на каждое
+настроение, записанный вручную или найденный в длинной записи.
 
 Всё работает локально: без облака, аккаунтов и подписок. Несколько функций выходят в сеть, они помечены «Онлайн»,
 спрашивают разрешения и отключаются режимом «Офлайн».
 
-## Что нового в 2.0
+## Что нового в 2.1: настроения
 
-- Новое оформление: пронумерованные карточки, 8 палитр в светлой и тёмной теме, боковая панель с группами.
+Клон берёт чувство из своего образца: ползунки меняют мелодию, темп и высоту, но весёлым или грустным голос они не
+сделают. Поэтому теперь у голоса **свой образец на каждое настроение** — нейтральное, спокойное, весёлое, бодрое,
+серьёзное, тёплое, грустное, рассказчик.
+
+- **Карточка «Настроения»** (страница «Голоса»): каждое настроение записывается с микрофона или берётся из файла,
+  его можно послушать, заменить или удалить. Каждый образец клонируется в свой профиль голоса, текст пишет Whisper.
+- **«Из длинной записи…»**: интервью, подкаст или передача до 90 минут. Приложение находит, где кто говорит, выбирает
+  этот голос (самый похожий на образец или тот, кто говорит больше всех), режет его речь на куски по 6–14 с по паузам и
+  предлагает по три куска на каждое настроение — по интонации: высота, размах мелодии, громкость, темп, яркость и
+  паузы относительно обычной манеры этого человека. Слушаете, оставляете то, что звучит верно, сохраняете. Работает на
+  модели похожести голоса, которая уже есть в приложении, ничего нового не скачивается.
+- **Страница «Озвучка»**: настроение, для которого у голоса есть свой образец, озвучивается по нему («Весёлое · свой образец»).
+
+Подбор идёт по интонации, а не детектором эмоций, поэтому окончательный выбор — на слух: на восьми дублях одного голоса,
+по одному на настроение, правильное настроение оказалось первым в 4 случаях и среди трёх вариантов — в 5 (наугад
+было бы 1 и 3).
+
+## Что есть в 2.x
+
+- **Озвучка**: голос сверху, текст под ним, кнопка **«Озвучить»** сразу под текстом, рядом язык и автоулучшение;
+  результат с плеером — в той же карточке. Все настройки — одной карточкой ниже: движок, настроение, ползунки стиля,
+  пресеты, голос модели, качество и темп, обучение произношению, эффекты, формат. Форматы WAV, M4A, FLAC, ALAC, MP3,
+  OGG; пакетная озвучка; Edge TTS (онлайн).
+- **Голоса**: запись до 15 с, 30 с, 1 мин или 3 мин (упёршаяся в предел запись обрезается по последней паузе, слово не
+  обрывается), файл или звук из видео; длинная запись — не проблема, для клона берутся лучшие 6–14 с. Проверка образца
+  отмечает проблемные места на волне, шум — только в паузах, поэтому согласные и вдохи шумом не считаются. «Обрезать»
+  — края вручную, при обрезке кнопка воспроизведения играет только оставляемый кусок. «Улучшить» — DeepFilterNet,
+  удаление музыки, укорачивание пауз, выравнивание громкости, оригинал сохраняется.
 - **Аудио-инструменты**: анализатор, цепочка эффектов, сдвиг формант, очистка DeepFilterNet, конвертация форматов.
 - **Разделение**: удаление музыки на любом Mac; полные стемы и удаление реверберации на Mac с 16 ГБ.
-- **Озвучка**: форматы WAV, M4A, FLAC, ALAC, MP3, OGG; пресеты; эффекты; плеер с A/B; пакетная озвучка; Edge TTS (онлайн).
-- **Голоса**: расширенная проверка образца и улучшение (очистка, удаление музыки).
-- **Модели**: LoRA по ссылке Hugging Face, модели RVC, папка моделей на другом диске.
 - **Для Mac с 16 ГБ**: Конвертация (RVC, Seed-VC), Реалтайм, Обучение, Смешивание голосов, импорт из YouTube.
+- **Модели**: LoRA по ссылке Hugging Face, модели RVC, папка моделей на другом диске.
 - **Задачи** (история долгих операций), локальный **API** и **Bridge** для телефона, **плагины**, страница
   **«Данные и приватность»** и режим **«Офлайн»**.
+- **Оформление**: девять палитр в светлой и тёмной теме, по умолчанию Classic — синяя, как в 1.0.
 
 Подробности — в [CHANGELOG](CHANGELOG.md), скриншоты — в английской части выше.
 
-## Почему лёгкое
+## Требования и установка
+
+Mac на Apple Silicon (M1 и новее), macOS 13+. Для основных функций хватит 8 ГБ памяти, для функций с бейджем «16 ГБ»
+(Конвертация, Реалтайм, Обучение, Смешивание голосов, полные стемы, плагины) нужен Mac с 16 ГБ. ~3 ГБ на диске, интернет
+при первом запуске.
+Скачайте `CloneNSpeak-vx.y.z.dmg` в [Releases](../../releases) и перетащите приложение в «Программы».
+
+Сборка не нотаризована, поэтому macOS пишет, что «не удалось подтвердить» файл. Дважды щёлкните **Allow Clone'n'Speak to open**
+в образе диска (скрипт снимает карантинную пометку и открывает приложение) или сделайте то же вручную:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Clone'n'Speak.app"
+open "/Applications/Clone'n'Speak.app"
+```
+
+Или: «Системные настройки» → «Конфиденциальность и безопасность» → **«Всё равно открыть»** (в macOS 15 «правый клик → Открыть» больше не работает).
+Сборка из исходников — `./build.sh`: собирает приложение, устанавливает его в `/Applications` и открывает (`--test` — с тестами, `--zip` — ещё и архив в `dist/`, `--dmg` — ещё и образ диска со скриптом снятия карантина).
+
+## Лицензии моделей
+
+Код приложения — MIT. Веса моделей имеют свои лицензии, приложение их не включает: они скачиваются по запросу.
+У **Kim_Vocal_2**, **BS-Roformer** и модели удаления реверберации (дообучена из Kim) лицензия весов не подтверждена:
+приложение помечает их «license unverified», скачивает только по кнопке, решение за вами; для коммерческого
+использования результата уточните права у авторов. **htdemucs** (Meta) — MIT репозитория. Полный список
+благодарностей — в английской части выше.
+
+## Наследие: 1.x
+
+Ниже — описание линейки 1.x: движок и замеры, на которых он построен. Для 2.x это по-прежнему верно — движок озвучки
+тот же; что изменилось в 2.x, сказано в разделах выше. Подробные замеры (снятие акцента, обучение произношению,
+ударения) — в английской части, раздел [Legacy: 1.x](#legacy-1x).
+
+### Почему лёгкое
 
 | | Clone'n'Speak | OmniVoice на PyTorch |
 |---|---|---|
@@ -451,7 +544,7 @@ Clone'n'Speak — нативное macOS-приложение (Objective-C / App
 в полном качестве; текст озвучивается по фразам, кеш MLX ограничен. Приложение в реальном времени показывает, сколько
 занимает движок и сколько памяти свободно; на Mac с меньшим объёмом можно переключиться на 8 бит.
 
-## Возможности
+### Возможности
 
 - **Клонирование по 3–10 секундам** — из файла, перетаскиванием или записью с микрофона:
   **язык образца определяется автоматически** (можно выбрать вручную);
@@ -496,7 +589,7 @@ Clone'n'Speak — нативное macOS-приложение (Objective-C / App
 - **Общий кеш Hugging Face** — модели, уже скачанные VoiceStudio и другими программами, используются повторно.
 - Английский и русский интерфейс, светлая и тёмная тема.
 
-## Как получить качественный клон
+### Как получить качественный клон
 
 1. **Образец на языке озвучки — по-прежнему лучший старт.** Для другого языка работает «удаление акцента»
    (включено по умолчанию, под кнопкой с ползунками): первая фраза займёт примерно на две минуты больше, пока голос
@@ -514,32 +607,6 @@ Clone'n'Speak — нативное macOS-приложение (Objective-C / App
    [официальному рецепту](https://github.com/k2-fsa/OmniVoice/blob/master/docs/lora_finetuning.md) и подключите папку
    в «Модели». Публичных украинских адаптеров OmniVoice пока нет, но в обучении модели было ~1850 часов украинской речи —
    чистый украинский образец уже даёт естественное произношение.
-
-## Требования и установка
-
-Mac на Apple Silicon (M1 и новее), macOS 13+. Для основных функций хватит 8 ГБ памяти, для функций с бейджем «16 ГБ»
-(Конвертация, Реалтайм, Обучение, Смешивание голосов, полные стемы, плагины) нужен Mac с 16 ГБ. ~3 ГБ на диске, интернет
-при первом запуске.
-Скачайте `CloneNSpeak-vx.y.z.dmg` в [Releases](../../releases) и перетащите приложение в «Программы».
-
-Сборка не нотаризована, поэтому macOS пишет, что «не удалось подтвердить» файл. Дважды щёлкните **Allow Clone'n'Speak to open**
-в образе диска (скрипт снимает карантинную пометку и открывает приложение) или сделайте то же вручную:
-
-```bash
-xattr -dr com.apple.quarantine "/Applications/Clone'n'Speak.app"
-open "/Applications/Clone'n'Speak.app"
-```
-
-Или: «Системные настройки» → «Конфиденциальность и безопасность» → **«Всё равно открыть»** (в macOS 15 «правый клик → Открыть» больше не работает).
-Сборка из исходников — `./build.sh`: собирает приложение, устанавливает его в `/Applications` и открывает (`--test` — с тестами, `--zip` — ещё и архив в `dist/`, `--dmg` — ещё и образ диска со скриптом снятия карантина).
-
-## Лицензии моделей
-
-Код приложения — MIT. Веса моделей имеют свои лицензии, приложение их не включает: они скачиваются по запросу.
-У **Kim_Vocal_2**, **BS-Roformer** и модели удаления реверберации (дообучена из Kim) лицензия весов не подтверждена:
-приложение помечает их «license unverified», скачивает только по кнопке, решение за вами; для коммерческого
-использования результата уточните права у авторов. **htdemucs** (Meta) — MIT репозитория. Полный список
-благодарностей — в английской части выше.
 
 ## Лицензия
 

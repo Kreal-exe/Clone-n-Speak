@@ -91,6 +91,40 @@ NSNotificationName const OVHistoryDidChangeNotification = @"OVHistoryDidChange";
     for (NSString *f in [NSFileManager.defaultManager contentsOfDirectoryAtPath:self.folder error:nil])
         if ([f hasPrefix:@"adapted-"]) [NSFileManager.defaultManager removeItemAtPath:[self.folder stringByAppendingPathComponent:f] error:nil];
 }
+- (NSString *)moodPath:(NSString *)mood ext:(NSString *)ext {
+    return [[self.folder stringByAppendingPathComponent:@"moods"] stringByAppendingPathComponent:[mood stringByAppendingPathExtension:ext]];
+}
+- (NSString *)moodReferencePath:(NSString *)mood { return [self moodPath:mood ext:@"wav"]; }
+- (NSString *)moodPromptPath:(NSString *)mood { return [self moodPath:mood ext:@"npz"]; }
+- (BOOL)hasMood:(NSString *)mood { return mood.length && [NSFileManager.defaultManager fileExistsAtPath:[self moodReferencePath:mood]]; }
+- (BOOL)moodReady:(NSString *)mood { return [self hasMood:mood] && [NSFileManager.defaultManager fileExistsAtPath:[self moodPromptPath:mood]]; }
+- (NSDictionary *)workerSpecForMood:(NSString *)mood {
+    if (![self hasMood:mood]) return nil;
+    NSString *text = self.moods[mood][@"refText"] ?: @"";
+    if (![self moodReady:mood] && !text.length) return nil;   // not cloned yet and no text to clone it from
+    return @{@"prompt": [self moodPromptPath:mood], @"audio": [self moodReferencePath:mood], @"ref_text": text};
+}
+- (BOOL)setMoodSample:(NSString *)path mood:(NSString *)mood {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *dst = [self moodReferencePath:mood];
+    [fm createDirectoryAtPath:dst.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *tmp = [dst stringByAppendingString:@".part.wav"];
+    [fm removeItemAtPath:tmp error:nil];
+    if (![fm copyItemAtPath:path toPath:tmp error:nil]) return NO;
+    [fm removeItemAtPath:dst error:nil];
+    if (![fm moveItemAtPath:tmp toPath:dst error:nil]) return NO;
+    [fm removeItemAtPath:[self moodPromptPath:mood] error:nil];
+    NSMutableDictionary *m = [self.moods mutableCopy] ?: [NSMutableDictionary dictionary];
+    m[mood] = @{@"refText": @"", @"seconds": @(OVAudioDuration(dst))};
+    self.moods = m;
+    return YES;
+}
+- (void)removeMood:(NSString *)mood {
+    for (NSString *p in @[[self moodReferencePath:mood], [self moodPromptPath:mood]]) [NSFileManager.defaultManager removeItemAtPath:p error:nil];
+    NSMutableDictionary *m = [self.moods mutableCopy];
+    [m removeObjectForKey:mood];
+    self.moods = m ?: @{};
+}
 - (void)save {
     [NSFileManager.defaultManager createDirectoryAtPath:self.folder withIntermediateDirectories:YES attributes:nil error:nil];
     NSMutableDictionary *d = [@{@"name": self.name ?: @"", @"refText": self.refText ?: @"",
@@ -98,6 +132,7 @@ NSNotificationName const OVHistoryDidChangeNotification = @"OVHistoryDidChange";
     if (self.language.length) d[@"language"] = self.language;
     d[@"languageAuto"] = @(self.languageAuto);
     if (self.accented) d[@"accented"] = @YES;
+    if (self.moods.count) d[@"moods"] = self.moods;
     [d writeToFile:[self.folder stringByAppendingPathComponent:@"meta.plist"] atomically:YES];
     // refresh the list first so observers already find this voice in it (reload posts the change notification)
     [[OVVoices shared] reload];
@@ -136,6 +171,7 @@ NSNotificationName const OVHistoryDidChangeNotification = @"OVHistoryDidChange";
         // voices made before 1.0.1 had their language picked by hand
         v.languageAuto = meta[@"languageAuto"] ? [meta[@"languageAuto"] boolValue] : v.language == nil;
         v.accented = [meta[@"accented"] boolValue];
+        v.moods = [meta[@"moods"] isKindOfClass:NSDictionary.class] ? meta[@"moods"] : @{};
         [list addObject:v];
     }
     [list sortUsingComparator:^NSComparisonResult(OVVoice *a, OVVoice *b) { return [b.created compare:a.created]; }];

@@ -103,6 +103,12 @@ _RU = {
     "Accent removal: PyTorch and Seed-VC (~900 MB)…": "Удаление акцента: PyTorch и Seed-VC (~900 МБ)…",
     "Accent removal: downloading Seed-VC…": "Удаление акцента: скачиваю Seed-VC…",
     "Accent removal: downloading its models (~1.6 GB)…": "Удаление акцента: скачиваю модели (~1,6 ГБ)…",
+    "Finding speech…": "Ищу речь…",
+    "Telling the voices apart · {i} of {n}": "Различаю голоса · {i} из {n}",
+    "Listening to the intonation…": "Слушаю интонации…",
+    "Reading the recording…": "Читаю запись…",
+    "No speech found in the recording.": "В записи не найдено речи.",
+    "The recording is longer than {m} minutes. Cut it shorter first.": "Запись длиннее {m} минут. Сначала укоротите её.",
 }
 
 
@@ -2104,8 +2110,68 @@ def _install_accent(req):
     return {"dir": root, "python": python}
 
 
+_mine_cache = {}   # the last long recording's speech runs and speakers: picking another speaker is instant
+
+
+def cmd_mine_moods(req):
+    """Mood samples from a long recording (cns_moods.mine): writes the candidate clips and a preview per speaker into
+    req["out_dir"]; req["reference"] (the voice's own sample) picks the person, req["speaker"] overrides it."""
+    import numpy as np
+    import cns_moods
+    path, out_dir = req["audio"], req["out_dir"]
+    if not os.path.isfile(path):
+        raise FileNotFoundError(T("Voice sample not found: {path}", path=path))
+    status(T("Reading the recording…"))
+    key = (path, os.path.getmtime(path))
+    cache = _mine_cache if _mine_cache.get("key") == key else {}
+    if not cache:
+        _mine_cache.clear()
+        _mine_cache["key"] = key
+        cache = _mine_cache
+    wav = cache.get("wav")
+    if wav is None:
+        wav = load_mono(path)
+        cache["wav"] = wav
+    ref = req.get("reference")
+    ref_print = voice_print(load_mono(ref)) if ref and os.path.isfile(ref) else None
+
+    def progress(v, msg=None, **kw):
+        emit("progress", value=round(float(v), 3))
+        if msg:
+            status(T(msg, **kw))
+    try:
+        res = cns_moods.mine(wav, voice_print, SR, reference_print=ref_print, speaker=req.get("speaker"), progress=progress, cache=cache)
+    except core.AudioInputError as e:
+        raise core.AudioInputError(e.code, T(e.message, m=cns_moods.MAX_MINUTES)) from None
+    os.makedirs(out_dir, exist_ok=True)
+    for f in os.listdir(out_dir):
+        if f.endswith(".wav"):
+            os.remove(os.path.join(out_dir, f))
+
+    def clip(a, b, name):
+        seg = np.array(wav[int(a * SR): int(b * SR)], dtype=np.float32)
+        fade = min(len(seg) // 2, int(0.01 * SR))
+        if fade:
+            ramp = np.linspace(0, 1, fade, dtype=np.float32)
+            seg[:fade] *= ramp
+            seg[-fade:] *= ramp[::-1]
+        out = os.path.join(out_dir, name)
+        write_wav(out, seg)
+        return out
+    for sp in res["speakers"]:
+        a, b = sp.pop("preview")
+        sp["preview"] = clip(a, min(b, a + 8.0), "speaker-%d.wav" % sp["index"])
+    for mood, items in res["candidates"].items():
+        for k, it in enumerate(items):
+            it["path"] = clip(it["start"], it["end"], "%s-%d.wav" % (mood, k + 1))
+    res["seconds"] = round(len(wav) / SR, 1)
+    emit("progress", value=1.0)
+    return res
+
+
 COMMANDS = {
     "hello": cmd_hello,
+    "mine_moods": cmd_mine_moods,
     "transcribe": cmd_transcribe,
     "clone": cmd_clone,
     "synth": cmd_synth,

@@ -589,14 +589,23 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
         self.moodName.stringValue = L(@"Custom");
     } else {
         self.moodPicker.selectedIndex = idx;
-        self.moodName.stringValue = moods[idx][@"title"];
+        // the voice has its own recording of this mood: the take is spoken from it, not shaped by the sliders
+        BOOL own = [[self selectedVoice] workerSpecForMood:mood] != nil;
+        self.moodName.stringValue = own ? [NSString stringWithFormat:L(@"%@ · own sample"), moods[idx][@"title"]] : moods[idx][@"title"];
     }
     self.moodName.textColor = OVColor(OVRoleAccent);
 }
 
 - (void)moodPicked:(OVSegmented *)c {
     if (c.selectedIndex < 0) return;
-    [OVSettings applyMood:[OVSettings moods][c.selectedIndex][@"id"]];
+    NSString *mood = [OVSettings moods][c.selectedIndex][@"id"];
+    if ([[self selectedVoice] workerSpecForMood:mood]) {
+        // the feeling comes from the voice's own recording of it: the sliders stay neutral so they don't add a second layer
+        [OVSettings applyMood:@"neutral"];
+        [NSUserDefaults.standardUserDefaults setObject:mood forKey:@"styleMood"];
+    } else {
+        [OVSettings applyMood:mood];
+    }
     [self syncControls];
     [self textDidChange:[NSNotification notificationWithName:NSTextDidChangeNotification object:nil]];
 }
@@ -805,6 +814,7 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     }
     if (idx >= 0) [self.voicePopup selectItemAtIndex:idx];
     [self refreshVoiceHint];
+    if (self.moodName) [self refreshMood];
 }
 
 /// Avatar, sample button and a hint when the text's language differs from the sample's.
@@ -879,6 +889,7 @@ static void FillFormatPopup(OVPopup *popup, NSString *selectedId) {
     [NSUserDefaults.standardUserDefaults setObject:rep forKey:@"voice"];
     [self refreshVoiceHint];
     [self refreshState];   // a new voice for the same text: Speak must be ready at once
+    [self refreshMood];    // its own mood samples, if any
 }
 
 - (void)playSample:(id)s {
@@ -1173,6 +1184,9 @@ static BOOL IsVowel(unichar c) {
                                   @"language": language, @"params": [OVSettings generationParams]} mutableCopy];
     OVSynthApplyChain(req, self.effects.activeChain, out);
     if (voice) { req[@"voice"] = [voice workerSpecForLanguage:language]; req[@"_voiceId"] = voice.identifier; }   // _voiceId: a note for the history entry, not sent to the engine
+    // the chosen mood has its own recording in this voice: speak from that sample (2.1)
+    NSDictionary *moodSpec = voice ? [voice workerSpecForMood:[NSUserDefaults.standardUserDefaults stringForKey:@"styleMood"]] : nil;
+    if (moodSpec) req[@"voice"] = moodSpec;
     // accent removal picks its best take with Whisper when it is there (it works without, too)
     if ([voice adaptsToLanguage:language] && [OVModels shared].asrModel) req[@"asr_path"] = [OVModels shared].asrModel.localPath;
     if (improve) {

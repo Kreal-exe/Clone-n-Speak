@@ -11,6 +11,8 @@
 #import "OVPlayerBar.h"
 #import "OVVoiceCheck.h"
 #import "OVTrim.h"
+#import "OVMoodsCard.h"
+#import "OVMineSheet.h"
 #import <AVFAudio/AVFAudio.h>
 #import <AVFoundation/AVFoundation.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -83,6 +85,8 @@ static NSTimeInterval RecordLimit(void) {
 @property (nullable, copy) NSString *recordingVoiceId;  // the voice a recording belongs to ("" = a new voice)
 @property (nullable) NSTimer *recTimer;
 @property NSView *recordLimitPopup;
+@property OVMoodsCard *moodsCard;
+@property NSButton *mineButton;
 @property NSTimeInterval recordLimitUsed;
 @end
 
@@ -179,7 +183,11 @@ static NSTimeInterval RecordLimit(void) {
     limit.accessibilityLabel = L(@"Recording length");
     limit.toolTip = L(@"How long a recording may run. Stop it yourself at any time; if it reaches the limit, it is cut back to the last pause so no word is cut in half. For cloning, the best part of a long recording is picked automatically.");
     self.recordLimitPopup = limit;
-    NSStackView *playRow = OVHStack(@[self.playButton, self.refInfo, OVSpacer(), limit, self.recordButton], 12);
+    // a long interview or podcast: the app finds this voice in it and picks a sample per mood (2.1)
+    self.mineButton = OVGhostButton(@"", @"waveform.badge.magnifyingglass", self, @selector(mineLongRecording:));
+    self.mineButton.accessibilityLabel = L(@"From a long recording…");
+    self.mineButton.toolTip = L(@"From a long recording: choose an interview or a podcast, the app finds where this voice speaks and picks a sample for each mood by intonation.");
+    NSStackView *playRow = OVHStack(@[self.playButton, self.refInfo, OVSpacer(), limit, self.recordButton, self.mineButton], 12);
     playRow.alignment = NSLayoutAttributeCenterY;
     NSStackView *qualityRow = OVHStack(@[OVLabel(L(@"Quality"), 13, NSFontWeightMedium, OVColor(OVRoleMuted)), self.qualityMeter, OVSpacer()], 10);
     qualityRow.alignment = NSLayoutAttributeCenterY;
@@ -326,7 +334,11 @@ static NSTimeInterval RecordLimit(void) {
     NSView *voiceCard = OVCard(voiceRow, 14);
 
     self.headerView = OVPageHeaderWrapped(L(@"New voice"), L(@"Clone a voice from 3–10 seconds of speech."), self.deleteButton, YES);
-    NSScrollView *rightScroll = OVPageScroll(@[self.headerView, voiceCard, audioCard, textCard, actions, self.status, self.adaptedRow]);
+    self.moodsCard = [OVMoodsCard new];
+    __weak typeof(self) wself = self;
+    self.moodsCard.onMine = ^{ [wself mineLongRecording:nil]; };
+    self.moodsCard.onStatus = ^(NSString *m) { wself.status.textColor = OVColor(OVRoleMuted); wself.status.stringValue = m; };
+    NSScrollView *rightScroll = OVPageScroll(@[self.headerView, voiceCard, audioCard, textCard, actions, self.status, self.adaptedRow, self.moodsCard.view]);
 
     OVAudioDropView *root = [OVAudioDropView stackViewWithViews:@[left, rightScroll]];
     root.orientation = NSUserInterfaceLayoutOrientationHorizontal;
@@ -531,6 +543,8 @@ static NSTimeInterval RecordLimit(void) {
 }
 
 - (void)refreshButtons {
+    if (self.moodsCard.voice != self.voice) self.moodsCard.voice = self.voice;
+    else [self.moodsCard refresh];
     BOOL busy = [OVWorker shared].busy;
     BOOL recording = self.recorder.recording;
     NSString *audio = [self currentAudio];
@@ -702,6 +716,31 @@ static NSTimeInterval RecordLimit(void) {
         }
         [self refreshButtons];
     });
+}
+
+/// "From a long recording…": a new voice is created first (from the name typed), then the sheet takes over.
+- (void)mineLongRecording:(id)s {
+    if ([OVWorker shared].busy || self.recorder.recording) {
+        self.status.stringValue = L(@"The engine is busy — try again in a moment.");
+        return;
+    }
+    if (!self.voice) {
+        NSString *name = [self.nameField.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        OVVoice *v = [[OVVoices shared] createNamed:name.length ? name : L(@"Untitled")];
+        v.languageAuto = [self sampleLanguageIsAuto];
+        v.language = v.languageAuto ? nil : [self sampleLanguage];
+        [v save];
+        self.voice = [[OVVoices shared] voiceWithId:v.identifier] ?: v;
+        [self showVoice:self.voice];
+    }
+    __weak typeof(self) w = self;
+    [OVMineSheet runForVoice:self.voice window:self.view.window
+                  mainSample:^(NSString *path) {
+        if ([w keepSample:path fresh:YES]) w.status.stringValue = L(@"The neutral clip is the voice’s sample now: check its text and click “Clone voice”.");
+    } finished:^(BOOL saved) {
+        if (saved && !w.status.stringValue.length) w.status.stringValue = L(@"The moods are being cloned one after another.");
+        [w refreshButtons];
+    }];
 }
 
 - (void)playRef:(id)s {

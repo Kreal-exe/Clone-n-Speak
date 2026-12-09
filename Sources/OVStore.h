@@ -38,6 +38,18 @@ extern NSNotificationName const OVHistoryDidChangeNotification;
 - (BOOL)useTrainingRound:(NSInteger)round language:(NSString *)language;
 /// Back to the original sample in `language`.
 - (void)forgetTraining:(NSString *)language;
+/// Mood samples (2.1): moods/<mood>.wav is the voice speaking in that mood, moods/<mood>.npz its voice profile; the
+/// moods are the ids of +[OVSettings moods]. `moods` keeps {refText, seconds} per mood (meta.plist "moods").
+@property (copy) NSDictionary<NSString *, NSDictionary *> *moods;
+- (NSString *)moodReferencePath:(NSString *)mood;
+- (NSString *)moodPromptPath:(NSString *)mood;
+- (BOOL)hasMood:(NSString *)mood;                 // a sample is there
+- (BOOL)moodReady:(NSString *)mood;               // and its voice profile is made
+/// {prompt, audio, ref_text} of the mood's sample for the worker; nil when the voice has no usable sample for it.
+- (nullable NSDictionary *)workerSpecForMood:(nullable NSString *)mood;
+/// Copies `path` in as the mood's sample (the old profile goes; it is made again by a clone); YES when copied.
+- (BOOL)setMoodSample:(NSString *)path mood:(NSString *)mood;
+- (void)removeMood:(NSString *)mood;
 - (void)save;
 @end
 

@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.1.0
+
+**Moods: a voice that speaks in more than one feeling**
+- A cloned voice takes its feeling from its sample, so a voice now keeps one sample per mood (neutral, calm, cheerful,
+  energetic, serious, warm, sad, storyteller). The new *Moods* card on the Voices page records or takes a file for
+  each, and clones each into its own voice profile (Whisper writes down its text).
+- On the Speech page, a mood the voice has its own sample for is spoken from that sample ("Cheerful · own sample"); the
+  sliders stay neutral then, so the recording carries the feeling instead of an effect on top.
+- *From a long recording…* (Voices page, next to *Record*, and on the Moods card): choose an interview or a podcast
+  up to 90 minutes. The app finds where each person speaks (voice prints with the ECAPA model it already uses for
+  likeness, no new download), picks this voice — the one most like its sample, else the one who speaks most — cuts it
+  into 6–14 s stretches in its pauses, and suggests three per mood by intonation: pitch, melody range, loudness,
+  syllable rate, brightness and pauses against this person's own average. Listen, keep what sounds right, save; the
+  neutral one can become the voice's main sample. Measured on 16 takes of one voice in 8 styled moods: one speaker
+  found, the right mood first for 4 of 8 and among the three for 5 of 8 (chance: 1 and 3). The picks are a starting
+  point for the ear, not an emotion detector.
+- Moods card: a ready mood shows "✓ 0:08" in green, and the Record buttons stay in one column whether or not a mood has
+  a sample.
+- README: rewritten for 2.1 with new screenshots; the 1.x description is kept as "Legacy: 1.x".
+
 ## 2.0.0
 
 Clone'n'Speak 2.0 has a new look and gets the tools of a full voice workbench. The main scenario, cloning a voice and
